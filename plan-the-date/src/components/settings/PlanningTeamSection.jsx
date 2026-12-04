@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Users, Plus, Trash2, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { useWedding } from '@/lib/WeddingContext';
 import { useAuth } from '@/lib/AuthContext';
+import { reportError } from '@/lib/reportError';
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
@@ -34,12 +35,18 @@ export default function PlanningTeamSection() {
     }
 
     setLoading(true);
+    try {
     const updated = [...teamEmails, email];
     await base44.entities.WeddingSettings.update(activeWedding.id, { team_emails: updated });
     await refreshWedding();
     setNewEmail('');
     setLoading(false);
     showMsg('success', 'המייל נוסף לצוות בהצלחה');
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRemove = async (emailToRemove) => {
