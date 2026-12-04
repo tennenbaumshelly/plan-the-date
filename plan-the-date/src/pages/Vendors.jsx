@@ -35,10 +35,10 @@ const getCategoryStatus = (catVendors) => {
 };
 
 const catStatusStyle = {
-  none: { bg: 'bg-white', border: 'border-gray-200', dot: 'bg-gray-300', label: 'לא התחיל', labelColor: 'text-gray-400' },
-  started: { bg: 'bg-amber-50', border: 'border-amber-200', dot: 'bg-amber-400', label: 'בתהליך', labelColor: 'text-amber-600' },
-  evaluating: { bg: 'bg-blue-50', border: 'border-blue-200', dot: 'bg-blue-400', label: 'במשא ומתן', labelColor: 'text-blue-600' },
-  booked: { bg: 'bg-emerald-50', border: 'border-emerald-200', dot: 'bg-emerald-400', label: 'נבחר', labelColor: 'text-emerald-600' },
+  none: { pill: 'bg-gray-100 text-gray-500', label: 'עוד לא התחלנו', iconBg: 'bg-gray-100 text-gray-400' },
+  started: { pill: 'bg-amber-50 text-amber-700', label: 'בבדיקה', iconBg: 'bg-amber-50 text-amber-600' },
+  evaluating: { pill: 'bg-violet-50 text-violet-700', label: 'הצעת מחיר / מו״מ', iconBg: 'bg-violet-50 text-violet-600' },
+  booked: { pill: 'bg-emerald-50 text-emerald-700', label: 'נסגר', iconBg: 'bg-emerald-50 text-emerald-600' },
 };
 
 const vendorStatusLabel = {
@@ -127,75 +127,55 @@ export default function Vendors() {
   // ---- Category Grid ----
   if (!selectedCategory) {
     return (
-      <div className="min-h-screen bg-stone-50/60">
-        <header className="bg-white/90 backdrop-blur border-b border-gray-100 sticky top-0 z-10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-            <h1 className="text-lg font-semibold text-gray-800">ספקים</h1>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setAddCatOpen(true)}
-                className="border-gray-200 text-gray-500 hover:bg-gray-50">
-                <FolderPlus className="w-4 h-4 ml-1" /> קטגוריה חדשה
-              </Button>
-              <Button variant="outline" size="sm" onClick={refresh} className="border-blue-200 text-blue-600 hover:bg-blue-50">
-                <RefreshCw className="w-4 h-4 ml-1" /> רענון
-              </Button>
-            </div>
-          </div>
-        </header>
-
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-          {/* HERO Summary — calculated per-category */}
-          {(() => {
-            const catStatuses = allCategories.map(cat => getCategoryStatus(getVendorsForKey(cat.key)));
-            const booked = catStatuses.filter(s => s === 'booked').length;
-            const negotiating = catStatuses.filter(s => s === 'evaluating').length;
-            const started = catStatuses.filter(s => s === 'started').length;
-            return (
-              <div className="bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 rounded-2xl px-6 py-5 mb-6 shadow-sm border border-rose-100">
-                <p className="text-xs font-medium text-rose-400 mb-3 uppercase tracking-wide">סיכום ספקים</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {[
-                    { label: 'חוזה נחתם', value: booked, color: 'text-emerald-600', dot: 'bg-emerald-400' },
-                    { label: 'במשא ומתן', value: negotiating, color: 'text-amber-600', dot: 'bg-amber-400' },
-                    { label: 'בתהליך', value: started, color: 'text-gray-500', dot: 'bg-gray-400' },
-                    { label: 'סה״כ קטגוריות', value: allCategories.length, color: 'text-gray-800', dot: 'bg-gray-300' },
-                  ].map(({ label, value, color, dot }) => (
-                    <div key={label} className="text-center">
-                      <div className={`text-3xl font-bold ${color}`}>{value}</div>
-                      <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                        <div className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-                        <span className={`text-xs font-medium ${color}`}>{label}</span>
-                      </div>
-                    </div>
-                  ))}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {(() => {
+          const catStatuses = allCategories.map(cat => getCategoryStatus(getVendorsForKey(cat.key)));
+          const booked = catStatuses.filter(st => st === 'booked').length;
+          const working = catStatuses.filter(st => st === 'evaluating' || st === 'started').length;
+          const open = catStatuses.filter(st => st === 'none').length;
+          return (
+            <>
+              <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">ספקים</h1>
+                  <p className="text-gray-500 mt-1 text-sm">
+                    <span className="text-emerald-600 font-medium">{booked} נסגרו</span> · {working} בתהליך · {open} עוד פתוחים
+                  </p>
                 </div>
-              </div>
-            );
-          })()}
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {allCategories.map((cat) => {
-              const catVendors = getVendorsForKey(cat.key);
-              const status = getCategoryStatus(catVendors);
-              const style = catStatusStyle[status];
-              const CatIcon = cat.icon;
-              return (
-                <button key={cat.key} onClick={() => setSelectedCategory(cat.key)}
-                  className={`${style.bg} border ${style.border} rounded-2xl p-5 text-center hover:shadow-lg transition-all group flex flex-col items-center`}>
-                  <CatIcon className={`w-10 h-10 mb-3 transition-transform group-hover:scale-110 ${cat.color || 'text-gray-400'}`} strokeWidth={1.5} />
-                  <h3 className="font-semibold text-gray-800 text-sm mb-1.5">{cat.label}</h3>
-                  <div className="flex items-center gap-1.5 justify-center">
-                    <div className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
-                    <span className={`text-xs ${style.labelColor}`}>{style.label}</span>
-                    {catVendors.length > 0 && (
-                      <span className="text-xs text-gray-400">{catVendors.length}</span>
-                    )}
-                  </div>
+                <button onClick={() => setAddCatOpen(true)} className="self-start sm:self-auto inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-rose-200 bg-white text-sm text-gray-700 hover:bg-rose-50">
+                  <FolderPlus className="w-4 h-4" /> קטגוריה חדשה
                 </button>
-              );
-            })}
-          </div>
-        </main>
+              </header>
+              <p className="text-sm text-gray-500">בחרו קטגוריה כדי להוסיף ספקים, להשוות הצעות ולסמן מי נסגר.</p>
+            </>
+          );
+        })()}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {allCategories.map((cat) => {
+            const catVendors = getVendorsForKey(cat.key);
+            const status = getCategoryStatus(catVendors);
+            const style = catStatusStyle[status];
+            const CatIcon = cat.icon;
+            const chosen = catVendors.find(v => v.status === 'contract_signed');
+            return (
+              <button key={cat.key} onClick={() => setSelectedCategory(cat.key)}
+                className="bg-white border border-rose-100 rounded-2xl p-4 text-right hover:shadow-md hover:border-rose-200 transition-all flex items-center gap-3">
+                <span className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${style.iconBg}`}>
+                  <CatIcon className="w-5 h-5" strokeWidth={1.8} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-gray-900 text-sm">{cat.label}</span>
+                  <span className="block text-xs text-gray-500 truncate mt-0.5">
+                    {chosen ? `${chosen.name}${chosen.price ? ` · ₪${chosen.price.toLocaleString()}` : ''}` :
+                     catVendors.length ? `${catVendors.length} ספקים בבדיקה` : 'הוספת ספק'}
+                  </span>
+                </span>
+                <span className={`text-[11px] rounded-full px-2 py-0.5 whitespace-nowrap ${style.pill}`}>{style.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <AddCategoryDialog open={addCatOpen} onClose={() => setAddCatOpen(false)}
           onSaved={() => { setAddCatOpen(false); refresh(); }} />
@@ -206,31 +186,29 @@ export default function Vendors() {
   // ---- Category Detail ----
   const CatIcon = selectedCatDef?.icon || Package;
   return (
-    <div className="min-h-screen bg-stone-50/60">
-      <header className="bg-white/90 backdrop-blur border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => setSelectedCategory(null)} className="text-gray-500 gap-1">
-              <ArrowLeft className="w-4 h-4" /> חזרה
-            </Button>
-            <CatIcon className={`w-6 h-6 ${selectedCatDef?.color || 'text-gray-400'}`} strokeWidth={1.5} />
-            <h1 className="text-lg font-semibold text-gray-800">{selectedCatDef?.label}</h1>
-          </div>
-          <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}
-            className="bg-rose-500 hover:bg-rose-600 text-white">
-            <Plus className="w-4 h-4 ml-1" /> הוסף ספק
-          </Button>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <button onClick={() => setSelectedCategory(null)} className="inline-flex items-center gap-1 h-9 px-3 rounded-xl text-sm text-gray-600 hover:bg-rose-50">
+            <ArrowLeft className="w-4 h-4 rotate-180" /> כל הספקים
+          </button>
+          <span className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><CatIcon className="w-5 h-5" strokeWidth={1.8} /></span>
+          <h1 className="text-2xl font-bold text-gray-900">{selectedCatDef?.label}</h1>
         </div>
+        <button onClick={() => { setEditing(null); setDialogOpen(true); }}
+          className="self-start sm:self-auto inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium shadow-sm">
+          <Plus className="w-4 h-4" /> הוספת ספק
+        </button>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <main>
         {isLoading ? (
           <div className="flex justify-center py-20"><div className="w-8 h-8 border-4 border-gray-200 border-t-gray-400 rounded-full animate-spin" /></div>
         ) : categoryVendors.length === 0 ? (
           <div className="text-center py-20">
             <CatIcon className={`w-16 h-16 mx-auto mb-4 ${selectedCatDef?.color || 'text-gray-300'}`} strokeWidth={1.2} />
             <p className="text-gray-500 mb-4 text-sm">אין ספקים בקטגוריה זו עדיין</p>
-            <Button onClick={() => setDialogOpen(true)} className="bg-rose-500 hover:bg-rose-600 text-white">
+            <Button onClick={() => setDialogOpen(true)} className="bg-rose-600 hover:bg-rose-700 text-white">
               <Plus className="w-4 h-4 ml-1" /> הוסף ספק ראשון
             </Button>
           </div>
@@ -250,7 +228,7 @@ export default function Vendors() {
                   v.status === 'not_available' ? 'bg-gray-50 border-gray-200 hover:border-gray-300' :
                   ['negotiating','quote_received'].includes(v.status) ? 'bg-amber-50/60 border-amber-200 hover:border-amber-300' :
                   ['contacted','checking_availability'].includes(v.status) ? 'bg-stone-50 border-gray-200 hover:border-gray-300' :
-                  'bg-white border-gray-100 hover:border-gray-200'
+                  'bg-white border-rose-100 hover:border-rose-200'
                 }`}>
                 <div className="flex items-start justify-between mb-1 gap-2">
                   <div className="flex items-center gap-2 flex-wrap">

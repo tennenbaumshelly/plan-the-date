@@ -1,38 +1,34 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Plus, RefreshCw, Settings, Pencil, Trash2, DollarSign, TrendingUp, CreditCard, PiggyBank, AlertCircle, Gift, Users } from 'lucide-react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import { Plus, Settings, Pencil, Trash2, ChevronLeft, Wallet } from 'lucide-react';
 import AddEditBudgetDialog from '@/components/budget/AddEditBudgetDialog';
 import BudgetSettingsDialog from '@/components/budget/BudgetSettingsDialog';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/lib/AuthContext';
+import { reportError } from '@/lib/reportError';
+import { cn } from '@/lib/utils';
 
-const categoryLabel = {
-  venue: 'אולם', catering: 'קייטרינג', photography: 'צילום', music: 'מוזיקה',
-  decor: 'עיצוב', clothing: 'לבוש', flowers: 'פרחים', transport: 'הסעות', other: 'אחר'
+const ils = (n) => `₪${Math.round(n || 0).toLocaleString('he-IL')}`;
+
+const CATEGORY_LABEL = {
+  venue: 'אולם', catering: 'קייטרינג', photography: 'צילום', video: 'וידאו', dj: 'DJ', music: 'מוזיקה',
+  hair: 'תסרוקת', makeup: 'איפור', dress: 'שמלה וחליפה', clothing: 'לבוש', decor: 'עיצוב',
+  flowers: 'פרחים', transport: 'הסעות', other: 'אחר',
 };
-const paymentStatusLabel = { unpaid: 'לא שולם', deposit_paid: 'מקדמה', paid: 'שולם' };
-const paymentStatusColor = {
-  unpaid: 'bg-red-100 text-red-600',
-  deposit_paid: 'bg-amber-100 text-amber-600',
-  paid: 'bg-emerald-100 text-emerald-700'
-};
 
-const PIE_COLORS = ['#f472b6','#fb923c','#a78bfa','#60a5fa','#34d399','#fbbf24','#f87171','#94a3b8'];
+function vendorPaid(v) {
+  if (v.final_payment_paid) return v.price || 0;
+  if (v.deposit_required && v.deposit_paid) return v.deposit_amount || 0;
+  return 0;
+}
 
-function SummaryCard({ icon: Icon, iconBg, label, value, sub, valueColor = 'text-gray-800' }) {
+function Stat({ label, value, tone }) {
   return (
-    <div className="bg-white rounded-xl p-4 border border-emerald-100 shadow-sm">
-      <div className={`w-9 h-9 ${iconBg} rounded-xl flex items-center justify-center mb-3`}>
-        <Icon className="w-4 h-4 text-white" />
-      </div>
-      <div className="text-xs text-gray-500 mb-0.5">{label}</div>
-      <div className={`text-xl font-bold ${valueColor}`}>{value}</div>
-      {sub && <div className="text-xs text-gray-400 mt-0.5">{sub}</div>}
+    <div className="min-w-0">
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={cn('text-xl sm:text-2xl font-bold mt-0.5 truncate', tone || 'text-gray-900')}>{value}</div>
     </div>
   );
 }
@@ -41,303 +37,200 @@ export default function Budget() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [scenario, setScenario] = useState('confirmed'); // 'confirmed' | '90pct' | '80pct' | 'custom'
-  const [customCount, setCustomCount] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
-
   const { user } = useAuth();
 
-  const { data: manualItems = [], isLoading } = useQuery({
-    queryKey: ['budgetItems', user?.email],
-    queryFn: () => base44.entities.BudgetItem.filter({ created_by: user.email }, { sort: '-created_date', limit: 200 }).then(r => r.items),
+  const q = (key, entity, opts) => ({
+    queryKey: [key, user?.email],
+    queryFn: () => opts
+      ? base44.entities[entity].filter({ created_by: user.email }, opts).then(r => r.items)
+      : base44.entities[entity].filter({ created_by: user.email }),
     enabled: !!user,
   });
-  const { data: settings = [] } = useQuery({
-    queryKey: ['weddingSettings', user?.email],
-    queryFn: () => base44.entities.WeddingSettings.filter({ created_by: user.email }),
-    enabled: !!user,
-  });
-  const { data: guests = [] } = useQuery({
-    queryKey: ['guests', user?.email],
-    queryFn: () => base44.entities.Guests.filter({ created_by: user.email }),
-    enabled: !!user,
-  });
-  const { data: vendors = [] } = useQuery({
-    queryKey: ['vendors', user?.email],
-    queryFn: () => base44.entities.Vendor.filter({ created_by: user.email }),
-    enabled: !!user,
-  });
+  const { data: manualItems = [], isLoading } = useQuery(q('budgetItems', 'BudgetItem', { sort: '-created_date', limit: 300 }));
+  const { data: settings = [] } = useQuery(q('weddingSettings', 'WeddingSettings'));
+  const { data: guests = [] } = useQuery(q('guests', 'Guests'));
+  const { data: vendors = [] } = useQuery(q('vendors', 'Vendor'));
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['budgetItems'] });
-    queryClient.invalidateQueries({ queryKey: ['weddingSettings'] });
-    queryClient.invalidateQueries({ queryKey: ['vendors'] });
+    ['budgetItems', 'weddingSettings', 'vendors'].forEach(k => queryClient.invalidateQueries({ queryKey: [k] }));
   };
 
   const setting = settings[0] || {};
-  const budgetTarget = setting.budget_target || 0;
+  const target = setting.budget_target || 0;
+  const avgGift = setting.average_gift_amount || 0;
 
-  // ── Vendor-derived budget numbers (only include_in_budget=true vendors) ───
-  const budgetVendors = vendors.filter(v => v.include_in_budget && v.price);
-  const signedVendors = budgetVendors.filter(v => v.contract_signed);
-  const committedBudget = budgetVendors.reduce((s, v) => s + (v.price || 0), 0);
+  // One list of expense rows: vendors marked "in budget" + manual expenses
+  const rows = [
+    ...vendors.filter(v => v.include_in_budget && v.price).map(v => ({
+      id: `v-${v.id}`, kind: 'vendor', item: v,
+      title: CATEGORY_LABEL[v.category] || 'ספק',
+      sub: `${v.name}${v.status === 'contract_signed' || v.contract_signed ? '' : ' · עוד לא נסגר'}`,
+      amount: v.price || 0, paid: vendorPaid(v),
+    })),
+    ...manualItems.map(i => ({
+      id: `m-${i.id}`, kind: 'manual', item: i,
+      title: i.name || CATEGORY_LABEL[i.category] || 'הוצאה',
+      sub: CATEGORY_LABEL[i.category] || 'הוצאה ידנית',
+      amount: i.amount || 0,
+      paid: i.payment_status === 'paid' ? (i.amount || 0) : (i.deposit_paid || 0),
+    })),
+  ].sort((a, b) => b.amount - a.amount);
 
-  const actualPaid = budgetVendors.reduce((s, v) => {
-    if (v.final_payment_paid) return s + (v.price || 0);
-    if (v.deposit_required && v.deposit_paid) return s + (v.deposit_amount || 0);
-    return s;
-  }, 0);
+  const planned = rows.reduce((t, r) => t + r.amount, 0);
+  const paid = rows.reduce((t, r) => t + r.paid, 0);
+  const confirmedPeople = guests.reduce((t, g) => t + (g.status === 'confirmed' ? (g.confirmed_count || 0) : 0), 0);
+  const giftForecast = confirmedPeople * avgGift;
+  const left = target - planned;
 
-  const stillToPay = budgetVendors.reduce((s, v) => {
-    if (v.final_payment_paid) return s;
-    const paid = (v.deposit_required && v.deposit_paid) ? (v.deposit_amount || 0) : 0;
-    return s + ((v.price || 0) - paid);
-  }, 0);
-
-  // ── Manual items ───────────────────────────────────────────────────────────
-  const manualTotal = manualItems.reduce((s, i) => s + (i.amount || 0), 0);
-  const manualPaid = manualItems.filter(i => i.payment_status === 'paid').reduce((s, i) => s + (i.amount || 0), 0);
-  const totalCommitted = committedBudget + manualTotal;
-  const totalPaid = actualPaid + manualPaid;
-  const unallocated = budgetTarget > 0 ? budgetTarget - totalCommitted : null;
-
-  // ── Scenario planning ──────────────────────────────────────────────────────
-  const totalInvited = guests.reduce((s, g) => s + (g.invited_count || 1), 0);
-  const confirmedAttendees = guests.reduce((s, g) => s + (g.confirmed_count || 0), 0);
-
-  const scenarioCount = (() => {
-    if (scenario === 'confirmed') return confirmedAttendees;
-    if (scenario === '90pct') return Math.round(totalInvited * 0.9);
-    if (scenario === '80pct') return Math.round(totalInvited * 0.8);
-    if (scenario === 'custom') return parseInt(customCount) || 0;
-    return confirmedAttendees;
-  })();
-
-  const expectedGiftIncome = scenarioCount * (setting.average_gift_amount || 0);
-
-  const budgetPct = budgetTarget > 0 ? Math.min(Math.round((totalCommitted / budgetTarget) * 100), 100) : 0;
-
-  // ── Pie chart ──────────────────────────────────────────────────────────────
-  const vendorPieData = Object.entries(
-    budgetVendors.reduce((acc, v) => {
-      const label = v.category || 'other';
-      acc[label] = (acc[label] || 0) + v.price;
-      return acc;
-    }, {})
-  ).map(([key, value]) => ({
-    name: { venue:'אולם', catering:'קייטרינג', photography:'צילום', dj:'DJ', video:'וידאו',
-            hair:'תסרוקת', makeup:'איפור', dress:'לבוש', decor:'עיצוב', flowers:'פרחים',
-            transport:'הסעות', other:'אחר' }[key] || key,
-    value
-  }));
-
-  const manualPieData = Object.entries(
-    manualItems.reduce((acc, i) => {
-      const label = categoryLabel[i.category] || i.category || 'אחר';
-      acc[label] = (acc[label] || 0) + (i.amount || 0);
-      return acc;
-    }, {})
-  ).map(([name, value]) => ({ name, value }));
-
-  const pieData = [...vendorPieData, ...manualPieData].filter(d => d.value > 0);
+  const signed = vendors.filter(v => v.status === 'contract_signed' || v.contract_signed);
+  const inProgress = vendors.filter(v => !(v.status === 'contract_signed' || v.contract_signed) && v.status !== 'not_available');
 
   const handleDelete = async (item) => {
     if (!confirm(`למחוק את "${item.name}"?`)) return;
-    await base44.entities.BudgetItem.delete(item.id);
-    refresh();
-    toast({ title: 'הפריט נמחק' });
+    try {
+      await base44.entities.BudgetItem.delete(item.id);
+      refresh();
+      toast({ title: 'ההוצאה נמחקה' });
+    } catch (e) { reportError(e, 'המחיקה נכשלה'); }
   };
 
-  const getVendorPaymentStatus = (v) => {
-    if (v.final_payment_paid) return { label: 'שולם במלואו', color: 'bg-emerald-100 text-emerald-700' };
-    if (v.deposit_required && v.deposit_paid) return { label: 'מקדמה שולמה', color: 'bg-amber-100 text-amber-700' };
-    if (v.deposit_required && !v.deposit_paid) return { label: 'מקדמה נדרשת', color: 'bg-red-100 text-red-600' };
-    if (!v.deposit_required) return { label: 'לא נדרש מקדמה', color: 'bg-gray-100 text-gray-500' };
-    return { label: 'לא הוזמן', color: 'bg-gray-100 text-gray-500' };
-  };
+  const openAdd = () => { setEditing(null); setDialogOpen(true); };
 
   return (
-    <div className="min-h-screen bg-stone-50/60">
-      <header className="bg-white/90 backdrop-blur border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-lg font-semibold text-gray-800">תקציב</h1>
-          <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" size="sm" onClick={refresh} className="border-emerald-200 text-emerald-600 hover:bg-emerald-50">
-              <RefreshCw className="w-4 h-4 ml-1" /> רענון
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} className="border-gray-200 text-gray-600">
-              <Settings className="w-4 h-4 ml-1" /> הגדרות תקציב
-            </Button>
-            <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white">
-              <Plus className="w-4 h-4 ml-1" /> הוצאה ידנית
-            </Button>
-          </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">תקציב</h1>
+          <p className="text-gray-500 mt-1 text-sm">הוצאות של ספקים מתעדכנות לבד מכרטיס הספק. כאן מוסיפים גם הוצאות נוספות.</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => setSettingsOpen(true)} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-rose-200 bg-white text-sm text-gray-700 hover:bg-rose-50">
+            <Settings className="w-4 h-4" /> יעד ומתנות
+          </button>
+          <button onClick={openAdd} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium shadow-sm">
+            <Plus className="w-4 h-4" /> הוספת הוצאה
+          </button>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-
-        {/* HERO Summary */}
-        <div className="bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 rounded-2xl p-6 shadow-sm border border-rose-100">
-          <h2 className="text-base font-semibold text-gray-700 mb-4">סיכום תקציב</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {[
-              { label: 'יעד תקציב', value: budgetTarget > 0 ? `₪${budgetTarget.toLocaleString()}` : 'לא הוגדר', accent: false },
-              { label: 'מחויב (חוזים)', value: `₪${totalCommitted.toLocaleString()}`, accent: false },
-              { label: 'שולם בפועל', value: `₪${totalPaid.toLocaleString()}`, accent: true },
-              { label: 'נותר לתשלום', value: `₪${stillToPay.toLocaleString()}`, accent: false },
-              ...(unallocated !== null ? [{ label: unallocated >= 0 ? 'יתרה פנויה' : 'חריגה', value: `₪${Math.abs(unallocated).toLocaleString()}`, accent: false }] : []),
-            ].map(({ label, value, accent }) => (
-              <div key={label} className={`${accent ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-gray-100'} rounded-xl p-4 text-center border shadow-sm`}>
-                <div className={`text-xl font-bold ${accent ? 'text-emerald-700' : 'text-gray-800'}`}>{value}</div>
-                <div className="text-xs text-gray-400 mt-1">{label}</div>
-              </div>
-            ))}
-          </div>
-          {budgetTarget > 0 && (
-            <div className="mt-4">
-              <div className="flex justify-between text-xs text-gray-400 mb-1">
-                <span>ניצול תקציב</span>
-                <span>{budgetPct}%</span>
-              </div>
-              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div className="h-full bg-rose-300 rounded-full transition-all" style={{ width: `${budgetPct}%` }} />
-              </div>
-            </div>
-          )}
+      {/* Summary */}
+      <section className="bg-white rounded-2xl border border-rose-100 shadow-sm p-5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+          <Stat label="יעד" value={target ? ils(target) : <button onClick={() => setSettingsOpen(true)} className="text-base text-rose-600 font-medium">להגדרה</button>} />
+          <Stat label="מתוכנן" value={ils(planned)} />
+          <Stat label="שולם" value={ils(paid)} tone="text-rose-700" />
+          <Stat label={left >= 0 ? 'נשאר מהיעד' : 'חריגה מהיעד'} value={target ? ils(Math.abs(left)) : '—'} tone={!target ? 'text-gray-400' : left >= 0 ? 'text-emerald-600' : 'text-rose-600'} />
+          <Stat label={avgGift ? `צפי מתנות (${confirmedPeople} × ${ils(avgGift)})` : 'צפי מתנות'} value={avgGift ? ils(giftForecast) : '—'} tone={avgGift ? 'text-violet-700' : 'text-gray-400'} />
         </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Pie */}
-          {pieData.length > 0 && (
-            <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-sm">
-              <h2 className="text-sm font-semibold text-gray-700 mb-3">פילוח הוצאות</h2>
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie data={pieData} cx="50%" cy="50%" outerRadius={70} dataKey="value" paddingAngle={2}>
-                    {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip formatter={(v) => [`₪${v.toLocaleString()}`]} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="space-y-1.5 mt-2">
-                {pieData.map(({ name, value }, i) => (
-                  <div key={name} className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
-                    <span className="text-xs text-gray-600 flex-1">{name}</span>
-                    <span className="text-xs font-semibold text-gray-700">₪{value.toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
+        {(target > 0 || planned > 0) && (
+          <div className="mt-5">
+            <div className="h-3 rounded-full bg-rose-100 overflow-hidden flex">
+              <div className="h-full bg-rose-600" style={{ width: `${Math.min(100, (paid / Math.max(target, planned)) * 100)}%` }} />
+              <div className="h-full bg-rose-300" style={{ width: `${Math.min(100, ((planned - paid) / Math.max(target, planned)) * 100)}%` }} />
             </div>
-          )}
-
-          {/* Right column: vendor payments + manual items */}
-          <div className={`space-y-5 ${pieData.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-
-            {/* Vendor payments (auto) */}
-            <div className="bg-white rounded-2xl shadow-sm border border-blue-100 p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-gray-700">ספקים בתקציב</h2>
-                <Badge className="bg-blue-50 text-blue-600 border-0 text-xs">מסונכרן מספקים</Badge>
-              </div>
-              {budgetVendors.length === 0 ? (
-                <p className="text-xs text-gray-400 py-4 text-center">אין ספקים המסומנים לתקציב עדיין</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-blue-50/60">
-                      <tr>
-                        {['ספק', 'מחיר כולל', 'שולם', 'יתרה', 'סטטוס'].map(h => (
-                          <th key={h} className="px-3 py-2 text-right text-xs font-semibold text-blue-700">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {budgetVendors.map((v, i) => {
-                        const paid = v.final_payment_paid ? v.price : ((v.deposit_required && v.deposit_paid) ? (v.deposit_amount || 0) : 0);
-                        const remaining = v.final_payment_paid ? 0 : (v.price - paid);
-                        return (
-                          <tr key={v.id} className={`border-t border-blue-50 ${i % 2 === 0 ? 'bg-white' : 'bg-blue-50/20'}`}>
-                            <td className="px-3 py-2 font-medium">{v.name}</td>
-                            <td className="px-3 py-2">₪{(v.price || 0).toLocaleString()}</td>
-                            <td className="px-3 py-2 text-emerald-600 font-semibold">₪{paid.toLocaleString()}</td>
-                            <td className="px-3 py-2 text-amber-600 font-semibold">₪{remaining.toLocaleString()}</td>
-                            <td className="px-3 py-2">
-                              {(() => { const s = getVendorPaymentStatus(v); return (
-                                <Badge className={`${s.color} border-0 text-xs`}>{s.label}</Badge>
-                              ); })()}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+            <div className="flex flex-wrap gap-4 mt-2 text-xs text-gray-500">
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-600" />שולם</span>
+              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-300" />נשאר לשלם</span>
+              {target > 0 && <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-100 border border-rose-200" />פנוי ביעד</span>}
             </div>
+          </div>
+        )}
+      </section>
 
-            {/* Manual budget items */}
-            <div className="bg-white rounded-2xl shadow-sm border border-emerald-100 p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-gray-700">הוצאות ידניות</h2>
-                <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}
-                  className="h-7 text-xs bg-emerald-500 hover:bg-emerald-600 text-white">
-                  <Plus className="w-3 h-3 ml-1" /> הוסף
-                </Button>
-              </div>
-              {isLoading ? (
-                <div className="flex justify-center py-6"><div className="w-6 h-6 border-4 border-emerald-200 border-t-emerald-500 rounded-full animate-spin" /></div>
-              ) : manualItems.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-2">
-                    <DollarSign className="w-5 h-5 text-emerald-400" />
-                  </div>
-                  <p className="text-sm text-gray-400">אין הוצאות ידניות</p>
-                  <p className="text-xs text-gray-400 mt-0.5">הוסף טיפים, מתנות, הוצאות בלתי צפויות וכד׳</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-emerald-50/60">
-                      <tr>
-                        {['קטגוריה', 'שם', 'סכום', 'מקדמה', 'סטטוס', ''].map(h => (
-                          <th key={h} className="px-3 py-2 text-right text-xs font-semibold text-emerald-700">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {manualItems.map((item, i) => (
-                        <tr key={item.id} className={`border-t border-emerald-50 ${i % 2 === 0 ? 'bg-white' : 'bg-emerald-50/20'}`}>
-                          <td className="px-3 py-2 text-xs text-gray-500">{categoryLabel[item.category] || item.category}</td>
-                          <td className="px-3 py-2 font-medium">{item.name}</td>
-                          <td className="px-3 py-2 font-semibold">₪{(item.amount || 0).toLocaleString()}</td>
-                          <td className="px-3 py-2 text-amber-600">₪{(item.deposit_paid || 0).toLocaleString()}</td>
-                          <td className="px-3 py-2">
-                            <Badge className={`${paymentStatusColor[item.payment_status] || 'bg-gray-100 text-gray-500'} border-0 text-xs`}>
-                              {paymentStatusLabel[item.payment_status] || '—'}
-                            </Badge>
-                          </td>
-                          <td className="px-2 py-2">
-                            <div className="flex gap-1">
-                              <Button size="icon" variant="ghost" onClick={() => { setEditing(item); setDialogOpen(true); }}
-                                className="h-7 w-7 text-gray-400 hover:bg-gray-50"><Pencil className="w-3 h-3" /></Button>
-                              <Button size="icon" variant="ghost" onClick={() => handleDelete(item)}
-                                className="h-7 w-7 text-red-400 hover:bg-red-50"><Trash2 className="w-3 h-3" /></Button>
+      <div className="grid gap-5 lg:grid-cols-3">
+        {/* Expenses */}
+        <section className="lg:col-span-2 bg-white rounded-2xl border border-rose-100 shadow-sm p-5">
+          <h2 className="font-semibold text-gray-900 mb-4">הוצאות</h2>
+          {isLoading ? (
+            <div className="flex justify-center py-10"><div className="w-7 h-7 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin" /></div>
+          ) : rows.length === 0 ? (
+            <div className="text-center py-10">
+              <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-3"><Wallet className="w-5 h-5 text-rose-500" /></div>
+              <p className="text-sm text-gray-600">עוד אין הוצאות.</p>
+              <p className="text-xs text-gray-500 mt-1">הוסיפו ספק ב<Link to="/Vendors" className="text-rose-600 underline">ספקים</Link> וסמנו "בתקציב", או הוסיפו הוצאה ידנית.</p>
+              <button onClick={openAdd} className="mt-4 inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-rose-600 text-white text-sm"><Plus className="w-4 h-4" /> הוספת הוצאה</button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto -mx-2">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-xs text-gray-500 border-b border-rose-100">
+                    <th className="text-right font-medium px-2 pb-2">הוצאה</th>
+                    <th className="text-right font-medium px-2 pb-2">סכום</th>
+                    <th className="text-right font-medium px-2 pb-2">שולם</th>
+                    <th className="text-right font-medium px-2 pb-2 w-32">התקדמות</th>
+                    <th className="w-16" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rose-50">
+                  {rows.map(r => {
+                    const pct = r.amount ? Math.min(100, (r.paid / r.amount) * 100) : 0;
+                    return (
+                      <tr key={r.id} className="group">
+                        <td className="px-2 py-3">
+                          <div className="font-medium text-gray-900">{r.title}</div>
+                          <div className="text-xs text-gray-500">{r.sub}</div>
+                        </td>
+                        <td className="px-2 py-3 font-semibold text-gray-900 whitespace-nowrap">{ils(r.amount)}</td>
+                        <td className="px-2 py-3 text-gray-700 whitespace-nowrap">{ils(r.paid)}</td>
+                        <td className="px-2 py-3">
+                          {pct >= 100
+                            ? <span className="text-xs font-medium text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">שולם</span>
+                            : <div className="h-2 rounded-full bg-rose-100 overflow-hidden"><div className="h-full bg-rose-500 rounded-full" style={{ width: `${pct}%` }} /></div>}
+                        </td>
+                        <td className="px-2 py-3">
+                          {r.kind === 'manual' ? (
+                            <div className="flex gap-1 justify-end opacity-60 group-hover:opacity-100">
+                              <button aria-label="עריכה" onClick={() => { setEditing(r.item); setDialogOpen(true); }} className="p-1.5 rounded-lg text-gray-500 hover:bg-rose-50"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button aria-label="מחיקה" onClick={() => handleDelete(r.item)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"><Trash2 className="w-3.5 h-3.5" /></button>
                             </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                          ) : (
+                            <Link to="/Vendors" className="text-xs text-rose-600 opacity-70 group-hover:opacity-100 whitespace-nowrap">לספק ←</Link>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
+          )}
+        </section>
+
+        {/* Vendors summary */}
+        <aside className="bg-white rounded-2xl border border-rose-100 shadow-sm p-5 h-fit">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-semibold text-gray-900">ספקים</h2>
+            <Link to="/Vendors" className="text-sm text-rose-600 flex items-center">לכל הספקים<ChevronLeft className="w-4 h-4" /></Link>
           </div>
-        </div>
-      </main>
+          {vendors.length === 0 ? (
+            <p className="text-sm text-gray-500">עוד אין ספקים. <Link to="/Vendors" className="text-rose-600 font-medium">להוספת ספק</Link></p>
+          ) : (
+            <div className="space-y-4">
+              {[{ title: 'נסגרו', list: signed, tag: 'חוזה חתום', tagCls: 'bg-emerald-50 text-emerald-700' },
+                { title: 'בתהליך', list: inProgress, tag: 'בתהליך', tagCls: 'bg-amber-50 text-amber-700' }].map(group => group.list.length > 0 && (
+                <div key={group.title}>
+                  <div className="text-xs font-semibold text-gray-500 mb-2">{group.title} · {group.list.length}</div>
+                  <ul className="space-y-2">
+                    {group.list.slice(0, 5).map(v => (
+                      <li key={v.id} className="flex items-center gap-3">
+                        <span className="w-8 h-8 rounded-full bg-rose-100 text-rose-700 font-semibold text-sm flex items-center justify-center flex-shrink-0">{(v.name || '?').charAt(0)}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium text-gray-900 truncate">{v.name}</div>
+                          <div className="text-xs text-gray-500 truncate">{CATEGORY_LABEL[v.category] || 'ספק'}{v.price ? ` · ${ils(v.price)}` : ''}</div>
+                        </div>
+                        <span className={cn('text-[11px] rounded-full px-2 py-0.5 whitespace-nowrap', group.tagCls)}>{group.tag}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+      </div>
 
       <AddEditBudgetDialog open={dialogOpen} onClose={() => setDialogOpen(false)} item={editing}
         onSaved={() => { setDialogOpen(false); refresh(); }} />
