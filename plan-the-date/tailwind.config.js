@@ -1,4 +1,9 @@
 /** @type {import('tailwindcss').Config} */
+const PLUM = {
+  	50: '#FDF7F9', 100: '#FBEEF3', 200: '#F3DCE6', 300: '#E7C3D3', 400: '#B98FA6',
+  	500: '#94687F', 600: '#774E66', 700: '#5E3A52', 800: '#4A2A42', 900: '#3F1D38', 950: '#2A1025'
+  };
+
 module.exports = {
     darkMode: ["class"],
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
@@ -10,6 +15,9 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  			// Happier palette: neutral grays are remapped to soft pink / plum tones
+  			gray: PLUM, slate: PLUM, zinc: PLUM, neutral: PLUM, stone: PLUM,
+  			black: '#2A1025',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
