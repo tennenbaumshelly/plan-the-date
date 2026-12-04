@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { base44 } from '@/api/base44Client';
 import { CalendarDays, Loader2, RefreshCw } from 'lucide-react';
+import { reportError } from '@/lib/reportError';
 
 const EVENT_TYPES = [
   { value: 'vendor_meeting', label: 'פגישה עם ספק' },
@@ -73,6 +74,7 @@ export default function AddEditEventDialog({ open, onClose, event, vendors, task
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    try {
     const data = {
       title: form.title, date: form.date,
       start_time: form.start_time || null, end_time: form.end_time || null,
@@ -100,6 +102,11 @@ export default function AddEditEventDialog({ open, onClose, event, vendors, task
     }
 
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleResync = async () => {
