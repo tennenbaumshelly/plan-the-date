@@ -14,6 +14,21 @@ if (!url || !anonKey) {
 export const SUPABASE_URL = url;
 export const SUPABASE_ANON_KEY = anonKey;
 
+// Every request gives up after 20s instead of leaving the screen loading forever.
+const fetchWithTimeout = (input, init = {}) => {
+  const timeout = AbortSignal.timeout(20000);
+  const signal = init.signal && AbortSignal.any ? AbortSignal.any([init.signal, timeout]) : (init.signal || timeout);
+  return fetch(input, { ...init, signal });
+};
+
 export const supabase = createClient(url || 'http://localhost', anonKey || 'missing', {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    // The default cross-tab lock (navigator.locks) can hang every request in some
+    // browsers/embedded views; a simple in-page lock is enough for this app.
+    lock: async (_name, _acquireTimeout, fn) => fn(),
+  },
+  global: { fetch: fetchWithTimeout },
 });

@@ -75,13 +75,16 @@ function applySort(query, sort) {
   return query.order(desc ? sort.slice(1) : sort, { ascending: !desc, nullsFirst: false });
 }
 
-async function applyFilters(query, columns, filters = {}) {
+// NOTE: must stay synchronous. A Supabase query builder is "thenable", so
+// returning it from an async function would run the query and hand back the
+// result instead of the builder (that bug broke every filter() call).
+function applyFilters(query, columns, filters = {}, ownerId = null) {
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined) continue;
     if (key === 'created_by') {
       // Old code scoped data by "created_by: my email". Now data is scoped by
       // workspace, so this means "rows of the wedding that is open".
-      query = query.eq('owner_id', await workspaceOwner());
+      query = query.eq('owner_id', ownerId);
       continue;
     }
     if (!columns[key]) continue; // unknown field → ignore instead of crashing
@@ -111,8 +114,9 @@ function makeEntity(name) {
     const options = sortOrOptions && typeof sortOrOptions === 'object' ? sortOrOptions : null;
     const sort = options ? options.sort : sortOrOptions;
     const max = options ? options.limit : limit;
+    const ownerId = filters && 'created_by' in filters ? await workspaceOwner() : null;
     let q = supabase.from(table).select('*');
-    q = await applyFilters(q, columns, filters);
+    q = applyFilters(q, columns, filters, ownerId);
     q = applySort(q, sort).limit(max || 1000);
     const { data, error } = await q;
     check(error);
