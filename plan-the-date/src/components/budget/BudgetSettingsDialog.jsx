@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { base44 } from '@/api/base44Client';
+import { reportError } from '@/lib/reportError';
 
 export default function BudgetSettingsDialog({ open, onClose, settings, onSaved }) {
   const [form, setForm] = useState({ average_gift_amount: '', budget_target: '' });
@@ -19,6 +20,7 @@ export default function BudgetSettingsDialog({ open, onClose, settings, onSaved 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    try {
     const data = {
       average_gift_amount: form.average_gift_amount !== '' ? Number(form.average_gift_amount) : null,
       budget_target: form.budget_target !== '' ? Number(form.budget_target) : null,
@@ -30,6 +32,11 @@ export default function BudgetSettingsDialog({ open, onClose, settings, onSaved 
     }
     setLoading(false);
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

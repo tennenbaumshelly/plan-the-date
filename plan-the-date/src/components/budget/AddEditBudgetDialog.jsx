@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { base44 } from '@/api/base44Client';
+import { reportError } from '@/lib/reportError';
 
 const categories = [
   { value: 'venue', label: 'אולם' }, { value: 'catering', label: 'קייטרינג' },
@@ -37,6 +38,7 @@ export default function AddEditBudgetDialog({ open, onClose, item, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    try {
     const data = {
       ...form,
       amount: form.amount !== '' ? Number(form.amount) : 0,
@@ -49,6 +51,11 @@ export default function AddEditBudgetDialog({ open, onClose, item, onSaved }) {
     }
     setLoading(false);
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
