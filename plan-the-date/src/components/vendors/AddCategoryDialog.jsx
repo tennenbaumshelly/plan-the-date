@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { base44 } from '@/api/base44Client';
+import { reportError } from '@/lib/reportError';
 
 export default function AddCategoryDialog({ open, onClose, onSaved }) {
   const [label, setLabel] = useState('');
@@ -13,10 +14,16 @@ export default function AddCategoryDialog({ open, onClose, onSaved }) {
     e.preventDefault();
     if (!label.trim()) return;
     setLoading(true);
+    try {
     await base44.entities.VendorCategory.create({ label: label.trim() });
     setLoading(false);
     setLabel('');
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

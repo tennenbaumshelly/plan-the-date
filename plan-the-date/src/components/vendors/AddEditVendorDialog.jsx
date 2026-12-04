@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { base44 } from '@/api/base44Client';
 import { Paperclip, X, Upload, FileText } from 'lucide-react';
+import { reportError } from '@/lib/reportError';
 
 const BUILTIN_CATEGORIES = [
   { value: 'venue', label: 'אולם' }, { value: 'catering', label: 'קייטרינג' },
@@ -110,6 +111,7 @@ export default function AddEditVendorDialog({ open, onClose, vendor, defaultCate
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    try {
     const data = {
       ...form,
       price: form.price !== '' ? Number(form.price) : null,
@@ -128,6 +130,11 @@ export default function AddEditVendorDialog({ open, onClose, vendor, defaultCate
 
     setLoading(false);
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const remainingBalance = form.price !== '' && !form.final_payment_paid
