@@ -329,6 +329,8 @@ const localFunctions = {
 // so these are switched off for now (CSV import/export replaces them).
 const DISABLED = new Set(['createMasterSheet', 'syncGuestsToSheet', 'syncSheetToGuests', 'createSampleSheet', 'syncCalendarEvent']);
 
+const MESSAGING_ACTIONS = new Set(['sendInvitation', 'sendAllInvitations', 'sendCampaign', 'broadcastMessage']);
+
 async function invoke(name, body = {}) {
   if (localFunctions[name]) return { data: await localFunctions[name](body) };
   if (DISABLED.has(name)) {
@@ -336,13 +338,16 @@ async function invoke(name, body = {}) {
     throw httpError('הסנכרון עם Google כבוי בגרסה הזו. אפשר לייבא ולייצא אורחים בקובץ CSV.', 501);
   }
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+  // All WhatsApp sending lives in one server function, "messaging".
+  const target = MESSAGING_ACTIONS.has(name) ? 'messaging' : name;
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${target}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${session?.access_token || SUPABASE_ANON_KEY}`,
       'x-workspace-owner': (await workspaceOwner()) || '',
+      'x-action': name,
     },
     body: JSON.stringify(body || {}),
   });
