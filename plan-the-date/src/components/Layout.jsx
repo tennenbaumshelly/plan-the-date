@@ -1,53 +1,95 @@
 import { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Heart, Menu, X, HelpCircle } from 'lucide-react';
+import { Heart, Menu, X, HelpCircle, LayoutDashboard, CheckSquare, CalendarDays, Users, MessageCircle, Armchair, Wallet, Store, PartyPopper, Settings } from 'lucide-react';
+import { useWedding } from '@/lib/WeddingContext';
 import FeedbackButton from '@/components/feedback/FeedbackButton';
 import AssistantChat from '@/components/assistant/AssistantChat';
 import { cn } from '@/lib/utils';
-import WeddingIcon from '@/components/icons/WeddingIcons';
 import { base44 } from '@/api/base44Client';
 import OnboardingWalkthrough from '@/components/onboarding/OnboardingWalkthrough';
 import HelpMode from '@/components/onboarding/HelpMode';
 import { HelpModeProvider, useHelpMode } from '@/lib/HelpModeContext';
 
-const navItems = [
-  { path: '/Dashboard',       label: 'לוח בקרה',    iconType: 'dashboard',  tour: 'nav-dashboard' },
-  { path: '/GuestManagement', label: 'ניהול אורחים', iconType: 'guests',     tour: 'nav-guests' },
-  { path: '/Budget',          label: 'תקציב',        iconType: 'budget',     tour: 'nav-budget' },
-  { path: '/Vendors',         label: 'ספקים',        iconType: 'vendors',    tour: 'nav-vendors' },
-  { path: '/Tasks',           label: 'משימות',       iconType: 'tasks',      tour: 'nav-tasks' },
-  { path: '/Calendar',        label: 'לוח שנה',      iconType: 'calendar',   tour: 'nav-calendar' },
-  { path: '/Messaging',       label: 'הודעות',        iconType: 'messaging',  tour: 'nav-messaging' },
-  { path: '/Seating',         label: 'הושבה',         iconType: 'guests',     tour: 'nav-seating' },
-  { path: '/Events',          label: 'אירועים',        iconType: 'settings',   tour: 'nav-events' },
-  { path: '/Setup',           label: 'הגדרות',       iconType: 'settings',   tour: 'nav-setup' },
+const navGroups = [
+  { title: 'תכנון', items: [
+    { path: '/Dashboard', label: 'לוח בקרה',   icon: LayoutDashboard, tour: 'nav-dashboard' },
+    { path: '/Tasks',     label: 'משימות',      icon: CheckSquare,     tour: 'nav-tasks' },
+    { path: '/Calendar',  label: 'לוח שנה',     icon: CalendarDays,    tour: 'nav-calendar' },
+  ]},
+  { title: 'אורחים', items: [
+    { path: '/GuestManagement', label: 'רשימת אורחים',     icon: Users,          tour: 'nav-guests' },
+    { path: '/Messaging',       label: 'הזמנות ואישורים',  icon: MessageCircle,  tour: 'nav-messaging' },
+    { path: '/Seating',         label: 'הושבה',            icon: Armchair,       tour: 'nav-seating' },
+  ]},
+  { title: 'כסף', items: [
+    { path: '/Budget',  label: 'תקציב', icon: Wallet, tour: 'nav-budget' },
+    { path: '/Vendors', label: 'ספקים', icon: Store,  tour: 'nav-vendors' },
+  ]},
 ];
+const bottomItems = [
+  { path: '/Events', label: 'אירועים נוספים',          icon: PartyPopper, tour: 'nav-events' },
+  { path: '/Setup',  label: 'פרטי החתונה והגדרות',      icon: Settings,    tour: 'nav-setup' },
+];
+
+function NavItem({ item, active, onNavigate }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.path}
+      onClick={onNavigate}
+      data-tour={item.tour}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors',
+        active
+          ? 'bg-rose-100 text-rose-700 font-semibold'
+          : 'text-gray-600 hover:bg-rose-50 hover:text-rose-700'
+      )}
+    >
+      <Icon className={cn('w-[18px] h-[18px] flex-shrink-0', active ? 'text-rose-600' : 'text-gray-400')} strokeWidth={2} />
+      <span>{item.label}</span>
+    </Link>
+  );
+}
 
 function NavLinks({ onNavigate }) {
   const { pathname } = useLocation();
   return (
-    <nav className="flex-1 p-3 space-y-1">
-      {navItems.map(({ path, label, iconType, tour }) => {
-        const active = pathname === path;
-        return (
-          <Link
-            key={path}
-            to={path}
-            onClick={onNavigate}
-            data-tour={tour}
-            className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all',
-              active
-                ? 'bg-rose-50 text-rose-700 font-semibold shadow-sm'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-            )}
-          >
-            <WeddingIcon type={iconType} size={32} />
-            <span>{label}</span>
-          </Link>
-        );
-      })}
+    <nav className="flex-1 overflow-y-auto p-3 space-y-5">
+      {navGroups.map(group => (
+        <div key={group.title}>
+          <div className="px-3 mb-1.5 text-[11px] font-semibold tracking-wide text-gray-400">{group.title}</div>
+          <div className="space-y-0.5">
+            {group.items.map(item => (
+              <NavItem key={item.path} item={item} active={pathname === item.path} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="pt-3 border-t border-rose-100 space-y-0.5">
+        {bottomItems.map(item => (
+          <NavItem key={item.path} item={item} active={pathname === item.path} onNavigate={onNavigate} />
+        ))}
+      </div>
     </nav>
+  );
+}
+
+function Brand() {
+  const { activeWedding } = useWedding();
+  const names = [activeWedding?.bride_name, activeWedding?.groom_name].filter(Boolean).join(' ו');
+  const date = activeWedding?.wedding_date ? new Date(activeWedding.wedding_date).toLocaleDateString('he-IL') : '';
+  const subtitle = [names, date].filter(Boolean).join(' · ') || 'תכנון החתונה שלכם';
+  return (
+    <div className="flex items-center gap-2.5 min-w-0">
+      <div className="bg-gradient-to-br from-rose-500 to-pink-500 w-9 h-9 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+        <Heart className="w-4 h-4 text-white fill-white" />
+      </div>
+      <div className="min-w-0">
+        <div className="font-bold text-gray-900 text-sm leading-tight">PlanTheDate</div>
+        <div className="text-xs text-gray-500 truncate">{subtitle}</div>
+      </div>
+    </div>
   );
 }
 
@@ -82,19 +124,11 @@ function Layout() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50/60" dir="rtl">
+    <div className="min-h-screen bg-rose-50/40" dir="rtl">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-56 bg-white border-l border-rose-100/60 fixed right-0 top-0 h-full z-20 shadow-sm">
+      <aside className="hidden md:flex flex-col w-60 bg-white border-l border-rose-100/60 fixed right-0 top-0 h-full z-20 shadow-sm">
         <div className="p-5 border-b border-rose-100/60">
-          <div className="flex items-center gap-2.5">
-            <div className="bg-rose-500 w-9 h-9 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
-              <Heart className="w-4 h-4 text-white fill-white" />
-            </div>
-            <div>
-              <div className="font-bold text-gray-800 text-sm leading-tight">PlanTheDate</div>
-              <div className="text-xs text-gray-400">Wedding Planner</div>
-            </div>
-          </div>
+          <Brand />
         </div>
         <NavLinks />
         <div className="p-4 border-t border-rose-100/60 space-y-2">
@@ -135,14 +169,9 @@ function Layout() {
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-30">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute top-0 right-0 h-full w-60 bg-white flex flex-col shadow-2xl">
+          <aside className="absolute top-0 right-0 h-full w-64 bg-white flex flex-col shadow-2xl">
             <div className="p-5 border-b border-rose-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="bg-rose-500 w-9 h-9 rounded-xl flex items-center justify-center">
-                  <Heart className="w-4 h-4 text-white fill-white" />
-                </div>
-                <span className="font-bold text-gray-800">PlanTheDate</span>
-              </div>
+              <Brand />
               <button onClick={() => setMobileOpen(false)} className="p-1 rounded-lg hover:bg-gray-100">
                 <X className="w-4 h-4 text-gray-500" />
               </button>
@@ -153,7 +182,7 @@ function Layout() {
       )}
 
       {/* Main Content */}
-      <main className="md:mr-56 pt-14 md:pt-0 min-h-screen">
+      <main className="md:mr-60 pt-14 md:pt-0 min-h-screen">
         <Outlet />
       </main>
 
