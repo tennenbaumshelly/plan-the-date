@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
@@ -5,7 +6,43 @@ import { Check, Sparkles, UserPlus, ChevronLeft, Send, AlertCircle } from 'lucid
 import { useAuth } from '@/lib/AuthContext';
 import { cn } from '@/lib/utils';
 
-const openAssistant = (prompt) => window.dispatchEvent(new CustomEvent('open-assistant', { detail: { prompt } }));
+const openAssistant = (prompt, send = false) => window.dispatchEvent(new CustomEvent('open-assistant', { detail: { prompt, send } }));
+
+const SUGGESTIONS = ['תוסיף את משפחת כהן, 4 אנשים, טלפון 050-1234567', 'מי עוד לא ענה?', 'הוסף הוצאה: DJ ₪9,000', 'תבנה לי רשימת משימות לחתונה'];
+
+function AssistantBar() {
+  const [text, setText] = useState('');
+  const submit = (e) => {
+    e?.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    openAssistant(t, true);
+    setText('');
+  };
+  return (
+    <section className="rounded-2xl p-5 bg-gradient-to-br from-violet-50 via-pink-50 to-rose-50 border border-violet-100 shadow-sm">
+      <div className="flex items-center gap-2 mb-1">
+        <span className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center"><Sparkles className="w-4 h-4" /></span>
+        <h2 className="font-semibold text-gray-900">העוזר החכם</h2>
+      </div>
+      <p className="text-sm text-gray-600 mb-3">כתבו בעברית פשוטה מה לעשות: להוסיף אורחים, הוצאות, משימות, ספקים או הושבה. העוזר מעדכן את המערכת בשבילכם (בלי לשלוח הודעות לאורחים).</p>
+      <form onSubmit={submit} className="flex gap-2">
+        <input value={text} onChange={e => setText(e.target.value)} placeholder="למשל: תוסיף 3 משימות לחודש הבא..."
+          className="flex-1 min-w-0 h-11 rounded-xl border border-violet-200 bg-white px-4 text-sm focus:outline-none focus:ring-2 focus:ring-violet-200" />
+        <button type="submit" disabled={!text.trim()} className="h-11 px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50">
+          <Send className="w-4 h-4 rotate-180" /> שליחה
+        </button>
+      </form>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {SUGGESTIONS.map(p => (
+          <button key={p} onClick={() => openAssistant(p, true)} className="text-xs px-3 py-1.5 rounded-full bg-white/80 border border-violet-200 text-violet-700 hover:bg-violet-100">
+            {p}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 const ils = (n) => `₪${Math.round(n || 0).toLocaleString('he-IL')}`;
 
 function greeting() {
@@ -159,6 +196,8 @@ export default function Dashboard() {
         </div>
       </header>
 
+      <AssistantBar />
+
       <NextSteps steps={steps} />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -237,21 +276,6 @@ export default function Dashboard() {
           )}
         </Card>
 
-        {/* Assistant */}
-        <Card className="bg-gradient-to-br from-violet-50 to-pink-50 border-violet-100">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="w-5 h-5 text-violet-600" />
-            <h2 className="font-semibold text-gray-900">העוזר החכם</h2>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">כתבו בעברית פשוטה מה לעשות, והעוזר יעדכן את המערכת בשבילכם.</p>
-          <div className="flex flex-wrap gap-2">
-            {['תוסיף את משפחת כהן, 4 אנשים', 'מי עוד לא ענה?', 'הוסף הוצאה: DJ ₪9,000'].map(p => (
-              <button key={p} onClick={() => openAssistant(p)} className="text-sm px-3 py-1.5 rounded-full bg-white border border-violet-200 text-violet-700 hover:bg-violet-100">
-                "{p}"
-              </button>
-            ))}
-          </div>
-        </Card>
       </div>
     </div>
   );
