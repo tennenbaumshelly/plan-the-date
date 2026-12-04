@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { base44 } from '@/api/base44Client';
 import { Plus, Trash2, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { reportError } from '@/lib/reportError';
 
 const defaultForm = {
   title: '', description: '', assigned_to: '',
@@ -57,6 +58,7 @@ export default function AddEditTaskDialog({ open, onClose, task, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    try {
 
     // Auto-complete main task if all subtasks done
     let finalStatus = form.status;
@@ -81,6 +83,11 @@ export default function AddEditTaskDialog({ open, onClose, task, onSaved }) {
     }
     setLoading(false);
     onSaved();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
