@@ -1,105 +1,258 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
-import { Users, DollarSign, Store, CheckSquare } from 'lucide-react';
-import WeddingHero from '@/components/dashboard/WeddingHero';
-import RSVPPieChart from '@/components/dashboard/RSVPPieChart';
-import GuestCharts from '@/components/dashboard/GuestCharts';
-import BudgetOverview from '@/components/dashboard/BudgetOverview';
-import VendorProgress from '@/components/dashboard/VendorProgress';
-import UpcomingTasks from '@/components/dashboard/UpcomingTasks';
-import AttendanceForecast from '@/components/dashboard/AttendanceForecast';
-import QuickActions from '@/components/dashboard/QuickActions';
+import { Check, Sparkles, UserPlus, ChevronLeft, Send, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { cn } from '@/lib/utils';
 
-function SummaryCard({ title, icon: Icon, iconBg, iconColor, value1, label1, value2, label2, to, helpTitle, helpDesc }) {
+const openAssistant = (prompt) => window.dispatchEvent(new CustomEvent('open-assistant', { detail: { prompt } }));
+const ils = (n) => `₪${Math.round(n || 0).toLocaleString('he-IL')}`;
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'בוקר טוב';
+  if (h < 17) return 'צהריים טובים';
+  if (h < 21) return 'ערב טוב';
+  return 'לילה טוב';
+}
+
+function Card({ title, linkTo, linkLabel, children, className }) {
   return (
-    <Link to={to} data-help-title={helpTitle} data-help-description={helpDesc} className="block bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow">
-      <div className={`${iconBg} w-10 h-10 rounded-xl flex items-center justify-center mb-3`}>
-        <Icon className={`w-5 h-5 ${iconColor}`} strokeWidth={2} />
-      </div>
-      <div className="text-xs text-gray-500 mb-1">{title}</div>
-      <div className="text-2xl font-bold text-gray-800">{value1}</div>
-      <div className="text-xs text-gray-400">{label1}</div>
-      {value2 !== undefined && (
-        <div className="mt-2 pt-2 border-t border-gray-50">
-          <div className="text-sm font-semibold text-gray-600">{value2}</div>
-          <div className="text-xs text-gray-400">{label2}</div>
+    <section className={cn('bg-white rounded-2xl border border-rose-100 p-5 shadow-sm', className)}>
+      {(title || linkTo) && (
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold text-gray-900">{title}</h2>
+          {linkTo && (
+            <Link to={linkTo} className="text-sm text-rose-600 hover:text-rose-700 flex items-center gap-0.5">
+              {linkLabel}<ChevronLeft className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       )}
-    </Link>
+      {children}
+    </section>
+  );
+}
+
+function NextSteps({ steps }) {
+  const done = steps.filter(s => s.done).length;
+  const nextIndex = steps.findIndex(s => !s.done);
+  return (
+    <Card>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-semibold text-gray-900">הצעדים הבאים</h2>
+        <span className="text-sm text-gray-500">{done} מתוך {steps.length} הושלמו</span>
+      </div>
+      <div className="h-2 rounded-full bg-rose-100 mb-5 overflow-hidden">
+        <div className="h-full rounded-full bg-gradient-to-l from-rose-500 to-pink-400 transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
+      </div>
+      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {steps.map((step, i) => {
+          const isNext = i === nextIndex;
+          return (
+            <li key={step.title}>
+              <Link
+                to={step.to}
+                className={cn(
+                  'flex lg:flex-col gap-3 h-full rounded-xl border p-3 transition-colors',
+                  step.done ? 'border-emerald-100 bg-emerald-50/50' :
+                  isNext ? 'border-rose-300 bg-rose-50 ring-2 ring-rose-100' : 'border-rose-100 hover:bg-rose-50/50'
+                )}
+              >
+                <span className={cn(
+                  'w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0',
+                  step.done ? 'bg-emerald-500 text-white' : isNext ? 'bg-rose-600 text-white' : 'bg-rose-100 text-rose-700'
+                )}>
+                  {step.done ? <Check className="w-4 h-4" /> : i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={cn('block text-sm font-medium', step.done ? 'text-gray-500' : 'text-gray-900')}>{step.title}</span>
+                  {!step.done && <span className="block text-xs text-gray-500 mt-0.5">{step.hint}</span>}
+                  {isNext && <span className="inline-block text-xs font-semibold text-rose-600 mt-1">{step.cta} ←</span>}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }
 
 export default function Dashboard() {
-  const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { data: guests = [] } = useQuery({ queryKey: ['guests', user?.email], queryFn: () => base44.entities.Guests.filter({ created_by: user.email }), enabled: !!user });
-  const { data: budgetItems = [] } = useQuery({ queryKey: ['budgetItems', user?.email], queryFn: () => base44.entities.BudgetItem.filter({ created_by: user.email }), enabled: !!user });
-  const { data: vendors = [] } = useQuery({ queryKey: ['vendors', user?.email], queryFn: () => base44.entities.Vendor.filter({ created_by: user.email }), enabled: !!user });
-  const { data: tasks = [] } = useQuery({ queryKey: ['tasks', user?.email], queryFn: () => base44.entities.Task.filter({ created_by: user.email }), enabled: !!user });
-  const { data: settings = [] } = useQuery({ queryKey: ['weddingSettings', user?.email], queryFn: () => base44.entities.WeddingSettings.filter({ created_by: user.email }), enabled: !!user });
+  const q = (key, entity) => ({ queryKey: [key, user?.email], queryFn: () => base44.entities[entity].filter({ created_by: user.email }), enabled: !!user });
+  const { data: guests = [] } = useQuery(q('guests', 'Guests'));
+  const { data: budgetItems = [] } = useQuery(q('budgetItems', 'BudgetItem'));
+  const { data: vendors = [] } = useQuery(q('vendors', 'Vendor'));
+  const { data: tasks = [] } = useQuery(q('tasks', 'Task'));
+  const { data: settings = [] } = useQuery(q('weddingSettings', 'WeddingSettings'));
+  const { data: tables = [] } = useQuery({ ...q('seatingTables', 'SeatingTable'), retry: false });
 
-  const setting = settings[0] || {};
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['weddingSettings'] });
+  const s = settings[0] || {};
+  const firstName = s.bride_name || user?.full_name?.split(' ')[0] || '';
+  const daysLeft = s.wedding_date ? Math.ceil((new Date(s.wedding_date) - new Date()) / 86400000) : null;
 
-  const confirmedAttendees = guests.reduce((s, g) => s + (g.confirmed_count || 0), 0);
-  const totalInvited = guests.reduce((s, g) => s + (g.invited_count || 1), 0);
+  // RSVP
+  const invitedOf = (g) => g.max_invited_count || g.min_invited_count || g.invited_count || 1;
+  const totalInvited = guests.reduce((t, g) => t + invitedOf(g), 0);
+  const confirmedPeople = guests.reduce((t, g) => t + (g.status === 'confirmed' ? (g.confirmed_count || 0) : 0), 0);
+  const counts = {
+    confirmed: guests.filter(g => g.status === 'confirmed').length,
+    pending: guests.filter(g => g.status === 'pending').length,
+    declined: guests.filter(g => g.status === 'declined').length,
+    not_sent: guests.filter(g => !g.status || g.status === 'not_sent').length,
+  };
+  const rsvpPct = totalInvited ? Math.min(100, (confirmedPeople / totalInvited) * 100) : 0;
 
-  // Budget: same logic as Budget page — vendors with include_in_budget + manual items
+  // Budget (same logic as the Budget page)
   const budgetVendors = vendors.filter(v => v.include_in_budget && v.price);
-  const committedBudget = budgetVendors.reduce((s, v) => s + (v.price || 0), 0);
-  const actualPaid = budgetVendors.reduce((s, v) => {
-    if (v.final_payment_paid) return s + (v.price || 0);
-    if (v.deposit_required && v.deposit_paid) return s + (v.deposit_amount || 0);
-    return s;
-  }, 0);
-  const manualTotal = budgetItems.reduce((s, i) => s + (i.amount || 0), 0);
-  const manualPaid = budgetItems.filter(i => i.payment_status === 'paid').reduce((s, i) => s + (i.amount || 0), 0);
-  const totalExpenses = committedBudget + manualTotal;
-  const totalPaid = actualPaid + manualPaid;
-  const signedVendors = vendors.filter(v => v.status === 'contract_signed').length;
-  const completedTasks = tasks.filter(t => t.status === 'completed').length;
+  const committed = budgetVendors.reduce((t, v) => t + (v.price || 0), 0) + budgetItems.reduce((t, i) => t + (i.amount || 0), 0);
+  const paid = budgetVendors.reduce((t, v) => {
+    if (v.final_payment_paid) return t + (v.price || 0);
+    if (v.deposit_required && v.deposit_paid) return t + (v.deposit_amount || 0);
+    return t;
+  }, 0) + budgetItems.filter(i => i.payment_status === 'paid').reduce((t, i) => t + (i.amount || 0), 0);
+  const target = s.budget_target || 0;
+
+  // Tasks
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const openTasks = tasks
+    .filter(t => t.status !== 'completed')
+    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+    .slice(0, 4);
+
+  const steps = [
+    { title: 'פרטי החתונה', hint: 'שמות, תאריך ומקום', done: !!(s.wedding_date && (s.bride_name || s.groom_name)), to: '/Setup', cta: 'למילוי הפרטים' },
+    { title: 'רשימת אורחים', hint: 'ידנית, מקובץ או מגוגל שיטס', done: guests.length > 0, to: '/GuestManagement', cta: 'להוספת אורחים' },
+    { title: 'תמונת הזמנה', hint: 'נשלחת עם ההזמנה בוואטסאפ', done: !!s.invitation_image_url, to: '/Setup', cta: 'להעלאת תמונה' },
+    { title: 'שליחת הזמנות', hint: 'אישורי הגעה מתעדכנים לבד', done: guests.length > 0 && counts.not_sent < guests.length, to: '/Messaging', cta: 'לשליחה' },
+    { title: 'סידור הושבה', hint: 'אחרי שרוב האורחים אישרו', done: tables.length > 0, to: '/Seating', cta: 'לסידור הושבה' },
+  ];
+
+  const legend = [
+    { key: 'confirmed', label: 'אישרו', color: 'bg-emerald-500' },
+    { key: 'pending', label: 'ממתינים', color: 'bg-amber-400' },
+    { key: 'declined', label: 'לא מגיעים', color: 'bg-rose-300' },
+    { key: 'not_sent', label: 'טרם נשלח', color: 'bg-gray-300' },
+  ];
 
   return (
-    <div className="min-h-screen bg-stone-50/60">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <WeddingHero settings={setting} onRefresh={refresh} />
-        <QuickActions />
-
-        {/* 4 Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <SummaryCard title="אורחים" icon={Users} iconBg="bg-blue-50" iconColor="text-blue-500" to="/GuestManagement"
-            value1={totalInvited} label1="מוזמנים" value2={confirmedAttendees} label2="אישרו הגעה"
-            helpTitle="כרטיס אורחים" helpDesc="מציג את מספר המוזמנים ואת מי שאישר הגעה. לחצו לניהול רשימת האורחים המלאה." />
-          <SummaryCard title="תקציב" icon={DollarSign} iconBg="bg-emerald-50" iconColor="text-emerald-600" to="/Budget"
-            value1={`₪${totalPaid.toLocaleString()}`} label1="שולם" value2={`₪${totalExpenses.toLocaleString()}`} label2="סה״כ מתוכנן"
-            helpTitle="כרטיס תקציב" helpDesc="מציג כמה שולם מול התקציב המתוכנן. לחצו לצפייה בפירוט ההוצאות." />
-          <SummaryCard title="ספקים" icon={Store} iconBg="bg-violet-50" iconColor="text-violet-600" to="/Vendors"
-            value1={signedVendors} label1="חוזים נחתמו" value2={vendors.length} label2="סה״כ ספקים"
-            helpTitle="כרטיס ספקים" helpDesc="מציג את מספר הספקים עם חוזים חתומים מול סך כל הספקים." />
-          <SummaryCard title="משימות" icon={CheckSquare} iconBg="bg-purple-50" iconColor="text-purple-600" to="/Tasks"
-            value1={`${completedTasks}/${tasks.length}`} label1="הושלמו"
-            value2={tasks.filter(t => t.status !== 'completed').length} label2="פתוחות"
-            helpTitle="כרטיס משימות" helpDesc="מציג את מספר המשימות שהושלמו ואת הפתוחות. לחצו לניהול רשימת המשימות." />
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* Header */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+          <p className="text-gray-500 mt-1">
+            {daysLeft === null ? 'בואו נתחיל לתכנן את החתונה' :
+             daysLeft > 0 ? <>עוד <span className="font-semibold text-rose-600">{daysLeft}</span> ימים לחתונה</> :
+             daysLeft === 0 ? 'היום החתונה! מזל טוב 🎉' : 'מזל טוב!'}
+          </p>
         </div>
+        <div className="flex gap-2">
+          <button onClick={() => openAssistant()} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 text-sm font-medium hover:bg-violet-100">
+            <Sparkles className="w-4 h-4" /> שאלו את העוזר
+          </button>
+          <Link to="/GuestManagement" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 shadow-sm">
+            <UserPlus className="w-4 h-4" /> הוספת אורחים
+          </Link>
+        </div>
+      </header>
 
-        {/* Charts Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <RSVPPieChart guests={guests} />
-          <GuestCharts guests={guests} />
-          <div className="space-y-5">
-            <BudgetOverview budgetItems={budgetItems} setting={setting} confirmedAttendees={confirmedAttendees} />
-            <VendorProgress vendors={vendors} />
+      <NextSteps steps={steps} />
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* RSVP */}
+        <Card title="אישורי הגעה" linkTo="/GuestManagement" linkLabel="לרשימה המלאה">
+          {guests.length === 0 ? (
+            <p className="text-sm text-gray-500">עוד אין אורחים ברשימה. <Link to="/GuestManagement" className="text-rose-600 font-medium">להוספת אורחים</Link></p>
+          ) : (
+            <>
+              <p className="text-gray-700"><span className="text-3xl font-bold text-gray-900">{confirmedPeople}</span> אנשים אישרו מתוך {totalInvited} מוזמנים</p>
+              <div className="h-2.5 rounded-full bg-rose-100 my-4 overflow-hidden">
+                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${rsvpPct}%` }} />
+              </div>
+              <ul className="grid grid-cols-2 gap-2 text-sm">
+                {legend.map(l => (
+                  <li key={l.key} className="flex items-center gap-2 text-gray-600">
+                    <span className={cn('w-2.5 h-2.5 rounded-full', l.color)} />
+                    {l.label} · <span className="font-semibold text-gray-900">{counts[l.key]}</span>
+                  </li>
+                ))}
+              </ul>
+              {counts.pending > 0 && (
+                <Link to="/Messaging" className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-rose-600 hover:text-rose-700">
+                  <Send className="w-4 h-4" /> שליחת תזכורת ל-{counts.pending} הממתינים
+                </Link>
+              )}
+            </>
+          )}
+        </Card>
+
+        {/* Budget */}
+        <Card title="תקציב" linkTo="/Budget" linkLabel="לתקציב">
+          <p className="text-gray-700">
+            <span className="text-3xl font-bold text-gray-900">{ils(committed)}</span>
+            {target > 0 && <> מתוך {ils(target)}</>}
+          </p>
+          {target > 0 && (
+            <div className="h-2.5 rounded-full bg-rose-100 my-4 overflow-hidden flex">
+              <div className="h-full bg-rose-600" style={{ width: `${Math.min(100, (paid / target) * 100)}%` }} />
+              <div className="h-full bg-rose-300" style={{ width: `${Math.max(0, Math.min(100, ((committed - paid) / target) * 100))}%` }} />
+            </div>
+          )}
+          <ul className="space-y-1.5 text-sm mt-3">
+            <li className="flex justify-between"><span className="text-gray-500">שולם</span><span className="font-semibold text-gray-900">{ils(paid)}</span></li>
+            <li className="flex justify-between"><span className="text-gray-500">נשאר לשלם</span><span className="font-semibold text-gray-900">{ils(committed - paid)}</span></li>
+            {target > 0 && (
+              <li className="flex justify-between"><span className="text-gray-500">{committed > target ? 'חריגה מהיעד' : 'נשאר מהיעד'}</span>
+                <span className={cn('font-semibold', committed > target ? 'text-rose-600' : 'text-emerald-600')}>{ils(Math.abs(target - committed))}</span></li>
+            )}
+          </ul>
+          {!target && <Link to="/Setup" className="mt-3 inline-block text-sm text-rose-600 font-medium">הגדרת יעד תקציב ←</Link>}
+        </Card>
+
+        {/* Tasks */}
+        <Card title="משימות קרובות" linkTo="/Tasks" linkLabel="לכל המשימות">
+          {openTasks.length === 0 ? (
+            <p className="text-sm text-gray-500">אין משימות פתוחות. <Link to="/Tasks" className="text-rose-600 font-medium">להוספת משימה</Link></p>
+          ) : (
+            <ul className="divide-y divide-rose-50">
+              {openTasks.map(t => {
+                const late = t.due_date && new Date(t.due_date) < today;
+                return (
+                  <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
+                    <span className="flex items-center gap-2 text-gray-800">
+                      {late && <AlertCircle className="w-4 h-4 text-rose-500" />}{t.title}
+                    </span>
+                    {t.due_date && (
+                      <span className={cn('text-xs', late ? 'text-rose-600 font-semibold' : 'text-gray-500')}>
+                        {late ? 'באיחור · ' : ''}{new Date(t.due_date).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        {/* Assistant */}
+        <Card className="bg-gradient-to-br from-violet-50 to-pink-50 border-violet-100">
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-5 h-5 text-violet-600" />
+            <h2 className="font-semibold text-gray-900">העוזר החכם</h2>
           </div>
-        </div>
-
-        {/* Bottom Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <UpcomingTasks tasks={tasks} />
-          <AttendanceForecast guests={guests} />
-        </div>
-      </main>
+          <p className="text-sm text-gray-600 mb-4">כתבו בעברית פשוטה מה לעשות, והעוזר יעדכן את המערכת בשבילכם.</p>
+          <div className="flex flex-wrap gap-2">
+            {['תוסיף את משפחת כהן, 4 אנשים', 'מי עוד לא ענה?', 'הוסף הוצאה: DJ ₪9,000'].map(p => (
+              <button key={p} onClick={() => openAssistant(p)} className="text-sm px-3 py-1.5 rounded-full bg-white border border-violet-200 text-violet-700 hover:bg-violet-100">
+                "{p}"
+              </button>
+            ))}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }
