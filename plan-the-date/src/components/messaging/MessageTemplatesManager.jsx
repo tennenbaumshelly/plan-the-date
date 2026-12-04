@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import { Save, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { reportError } from '@/lib/reportError';
 
 const DEFAULT_TEMPLATES = {
   save_the_date:   `שלום [invite_name]! 💍\nשמרו את התאריך!\n[couple_names] מתחתנים ב-[event_date]\nמקום: [event_location]\nנשמח לראותכם! 🎉`,
@@ -55,6 +56,7 @@ export default function MessageTemplatesManager() {
   const handleSave = async () => {
     if (editText === null) return;
     setSaving(true);
+    try {
     const existing = getSaved(selected);
     if (existing) {
       await base44.entities.MessageTemplate.update(existing.id, { template_text: editText });
@@ -65,6 +67,11 @@ export default function MessageTemplatesManager() {
     setEditText(null);
     queryClient.invalidateQueries({ queryKey: ['message-templates'] });
     toast({ title: 'התבנית נשמרה!' });
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleReset = async () => {

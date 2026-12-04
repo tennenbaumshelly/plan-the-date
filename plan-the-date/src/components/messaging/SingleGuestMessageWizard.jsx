@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { CheckCircle2, XCircle, Image, Send, ChevronRight, ChevronLeft, User } from 'lucide-react';
 import RsvpPreview from './RsvpPreview';
 import { DEFAULT_TEMPLATES } from './SendMessageWizard';
+import { reportError } from '@/lib/reportError';
 
 const MSG_TYPES = [
   { value: 'save_the_date',   icon: '💌', label: 'Save The Date' },
@@ -100,6 +101,7 @@ export default function SingleGuestMessageWizard({ open, onClose, onSent, guest 
     }
     if (!guest?.phone) return;
     setSending(true);
+    try {
 
     // RSVP invitations use the dedicated sendInvitation function (sends interactive quick-reply buttons)
     if (msgType === 'rsvp_invitation') {
@@ -136,6 +138,11 @@ export default function SingleGuestMessageWizard({ open, onClose, onSent, guest 
     setSending(false);
     setResult(res.data);
     onSent?.();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setSending(false);
+    }
   };
 
   if (!guest) return null;
