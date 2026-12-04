@@ -6,6 +6,8 @@ import { base44 } from '@/api/base44Client';
 import { Plus, Trash2, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/lib/AuthContext';
+import { reportError } from '@/lib/reportError';
+import { validateIsraeliPhone } from '@/lib/phoneUtils';
 
 const EMPTY_ROW = () => ({
   top_group: '', sub_group_name: '', contact_name: '', invite_name: '',
@@ -18,16 +20,7 @@ const EMPTY_ROW = () => ({
 const DEFAULT_ROWS = 6;
 
 function normalizeAndValidatePhone(raw) {
-  const cleaned = raw.trim().replace(/\s+/g, '');
-  if (!cleaned) return { normalized: null, error: null };
-  if (/^0/.test(cleaned)) {
-    return { normalized: null, error: 'חייב להתחיל ב-972 (לא ב-0)' };
-  }
-  const normalized = cleaned.startsWith('+') ? cleaned : '+' + cleaned;
-  if (!/^\+972\d{9}$/.test(normalized)) {
-    return { normalized: null, error: 'פורמט לא תקין — +972XXXXXXXXX' };
-  }
-  return { normalized, error: null };
+  return validateIsraeliPhone(raw);
 }
 
 function validate(row) {
@@ -88,6 +81,7 @@ export default function BulkAddGuestsDialog({ open, onClose, onSaved }) {
     if (filledRows.length === 0) { toast({ title: 'אין שורות לשמירה', variant: 'destructive' }); return; }
 
     setSaving(true);
+    try {
 
     const rowsToCreate = filledRows.map(r => {
       const { normalized } = normalizeAndValidatePhone(r.phone);
@@ -139,6 +133,11 @@ export default function BulkAddGuestsDialog({ open, onClose, onSaved }) {
     setSaved(true);
     onSaved();
     toast({ title: `${rowsToCreate.length} קבוצות נוספו בהצלחה!` });
+    } catch (err) {
+      reportError(err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handlePaste = (e, rowIdx, colIdx) => {
@@ -255,7 +254,7 @@ export default function BulkAddGuestsDialog({ open, onClose, onSaved }) {
                                 onChange={e => setCell(row._id, field, e.target.value)}
                                 onPaste={e => handlePaste(e, ri, ci)}
                                 dir={isPhone ? 'ltr' : 'rtl'}
-                                placeholder={isPhone ? '972501234567' : ''}
+                                placeholder={isPhone ? '050-1234567' : ''}
                               />
                               {row._errors?.[field] && <div className="text-xs text-red-500 px-2 pb-0.5">{row._errors[field]}</div>}
                             </td>

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { base44 } from '@/api/base44Client';
 import { Sheet, ExternalLink, AlertCircle, CheckCircle2, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { validateIsraeliPhone } from '@/lib/phoneUtils';
 
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/);
@@ -59,17 +60,9 @@ function validateAndTransformRow(raw, rowNum) {
   if (!raw.phone) {
     errors.push({ row: rowNum, field: 'phone', msg: 'שדה חובה' });
   } else {
-    const cleaned = raw.phone.trim().replace(/\s+/g, '');
-    if (/^0/.test(cleaned)) {
-      errors.push({ row: rowNum, field: 'phone', msg: 'מספר חייב להתחיל ב-972 (לא ב-0)' });
-    } else {
-      const normalized = cleaned.startsWith('+') ? cleaned : '+' + cleaned;
-      if (!/^\+972\d{9}$/.test(normalized)) {
-        errors.push({ row: rowNum, field: 'phone', msg: 'פורמט לא תקין — 972XXXXXXXXX' });
-      } else {
-        guest.phone = normalized;
-      }
-    }
+    const { normalized, error } = validateIsraeliPhone(raw.phone);
+    if (error) errors.push({ row: rowNum, field: 'phone', msg: error });
+    else guest.phone = normalized;
   }
 
   if (raw.gender?.trim()) {
