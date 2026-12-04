@@ -41,11 +41,17 @@ export default function AssistantChat() {
 
   // Other screens can open the assistant (optionally with a suggested prompt)
   useEffect(() => {
-    const onOpen = (e) => { setOpen(true); if (e.detail?.prompt) setInput(e.detail.prompt); };
+    const onOpen = (e) => {
+      setOpen(true);
+      const p = e.detail?.prompt;
+      if (p && e.detail?.send) setTimeout(() => sendRef.current?.(p), 50);
+      else if (p) setInput(p);
+    };
     window.addEventListener('open-assistant', onOpen);
     return () => window.removeEventListener('open-assistant', onOpen);
   }, []);
 
+  const sendRef = useRef(null);
   const send = async (text) => {
     const content = (text ?? input).trim();
     if (!content || busy) return;
@@ -72,6 +78,8 @@ export default function AssistantChat() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   };
 
+
+  sendRef.current = send;
   return (
     <>
       {/* Side tab */}
