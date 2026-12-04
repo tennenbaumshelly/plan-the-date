@@ -84,6 +84,7 @@ export default function AssistantChat() {
         className={`fixed inset-y-0 left-0 z-50 w-full sm:w-[420px] bg-white border-r border-rose-100 shadow-2xl flex flex-col transition-transform duration-300 ${open ? 'translate-x-0' : '-translate-x-full'}`}
         dir="rtl"
         aria-hidden={!open}
+        inert={open ? undefined : ""}
       >
         <header className="flex items-center justify-between px-4 py-3 border-b border-rose-100">
           <div className="flex items-center gap-2 font-semibold text-gray-800">
