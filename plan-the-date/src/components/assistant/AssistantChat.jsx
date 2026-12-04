@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Sparkles, X, Send, Loader2 } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+
+const EXAMPLES = [
+  'תוסיף את משפחת כהן, 4 אנשים, מצד החתן, 0501234567',
+  'תוסיף משימה לסגור צלם עד סוף החודש',
+  'כמה אורחים אישרו הגעה עד עכשיו?',
+  'תוסיף הוצאה: אולם 85,000 ש"ח, שולמה מקדמה 10,000',
+];
+
+/** Floating AI assistant that can add/update guests, tasks, vendors, budget and calendar. */
+export default function AssistantChat() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef(null);
+  const queryClient = useQueryClient();
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
+
+  const send = async (text) => {
+    const content = (text ?? input).trim();
+    if (!content || busy) return;
+    const next = [...messages, { role: 'user', content }];
+    setMessages(next);
+    setInput('');
+    setBusy(true);
+    try {
+      const res = await base44.functions.invoke('assistant', { messages: next });
+      setMessages([...next, { role: 'assistant', content: res.data.reply }]);
+      if (res.data.changed) queryClient.invalidateQueries(); // refresh lists on screen
+    } catch (err) {
+      setMessages([...next, { role: 'assistant', content: `לא הצלחתי: ${err.message}`, error: true }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full bg-gradient-to-l from-rose-500 to-pink-500 px-4 py-3 text-white shadow-lg hover:shadow-xl transition-shadow"
+        aria-label="פתיחת העוזר החכם"
+      >
+        <Sparkles className="w-5 h-5" />
+        <span className="text-sm font-medium hidden sm:inline">העוזר החכם</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="fixed bottom-5 left-5 z-40 w-[calc(100vw-2.5rem)] max-w-sm h-[min(560px,calc(100vh-2.5rem))] bg-white rounded-2xl shadow-2xl border border-rose-100 flex flex-col" dir="rtl">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-rose-100">
+        <div className="flex items-center gap-2 font-semibold text-gray-800">
+          <Sparkles className="w-4 h-4 text-rose-500" /> העוזר החכם
+        </div>
+        <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600" aria-label="סגירה">
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
+        {messages.length === 0 && (
+          <div className="space-y-3">
+            <p className="text-gray-500">כתבו לי מה להוסיף או לעדכן, ואני אעשה את זה בשבילכם. למשל:</p>
+            {EXAMPLES.map((ex) => (
+              <button key={ex} onClick={() => send(ex)}
+                className="block w-full text-right rounded-xl border border-rose-100 bg-rose-50/50 px-3 py-2 text-gray-700 hover:bg-rose-50">
+                {ex}
+              </button>
+            ))}
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} className={m.role === 'user' ? 'flex justify-start' : 'flex justify-end'}>
+            <div className={
+              m.role === 'user'
+                ? 'max-w-[85%] rounded-2xl rounded-tr-sm bg-rose-500 text-white px-3 py-2 whitespace-pre-wrap'
+                : `max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 whitespace-pre-wrap ${m.error ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-800'}`
+            }>
+              {m.content}
+            </div>
+          </div>
+        ))}
+        {busy && (
+          <div className="flex justify-end">
+            <div className="rounded-2xl bg-gray-100 px-3 py-2 text-gray-500 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" /> עובד על זה…
+            </div>
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="p-3 border-t border-rose-100 flex gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="מה להוסיף?"
+          className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-200"
+          disabled={busy}
+        />
+        <button type="submit" disabled={busy || !input.trim()}
+          className="rounded-xl bg-rose-500 px-3 text-white disabled:opacity-40" aria-label="שליחה">
+          <Send className="w-4 h-4 rotate-180" />
+        </button>
+      </form>
+    </div>
+  );
+}
