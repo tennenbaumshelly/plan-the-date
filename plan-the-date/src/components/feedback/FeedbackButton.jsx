@@ -56,7 +56,7 @@ export default function FeedbackButton() {
         className="w-full flex items-center justify-center gap-1.5 text-xs text-gray-400 hover:text-rose-500 transition-colors py-1"
       >
         <MessageSquarePlus className="w-3.5 h-3.5" />
-        Report a problem / Suggest
+        דיווח על תקלה / הצעה
       </button>
 
       {/* Modal */}
