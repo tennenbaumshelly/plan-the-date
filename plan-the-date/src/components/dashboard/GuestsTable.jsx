@@ -62,7 +62,7 @@ const COMPACT_COLS = [
   { key: 'min_invited_count',header: 'מינ׳',           minW: 55,  type: 'num' },
   { key: 'max_invited_count',header: 'מקס׳',           minW: 55,  type: 'num' },
   { key: 'status',           header: 'סטטוס',          minW: 100, type: 'status' },
-  { key: 'confirmed_count',  header: 'Confirmed',      minW: 75,  type: 'readonly' },
+  { key: 'confirmed_count',  header: 'אישרו',      minW: 75,  type: 'readonly' },
   { key: 'notes',            header: 'הערות',          minW: 130, type: 'text',     dir: 'rtl' },
 ];
 
