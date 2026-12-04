@@ -3,11 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, RefreshCw, Pencil, Trash2, CheckCircle2, Circle, Clock, Heart, User, Users } from 'lucide-react';
+import { Plus, Pencil, Trash2, CheckCircle2, Circle, Clock, Heart, User, Users, Sparkles } from 'lucide-react';
 import AddEditTaskDialog from '@/components/tasks/AddEditTaskDialog';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { useAuth } from '@/lib/AuthContext';
+
+const openAssistant = (prompt) => window.dispatchEvent(new CustomEvent('open-assistant', { detail: { prompt } }));
 
 const statusConfig = {
   todo: { label: 'לביצוע', color: 'bg-gray-100 text-gray-600', Icon: Circle },
@@ -20,7 +22,7 @@ const RolePill = ({ role }) => {
   const cfg = {
     bride:  { label: 'כלה',    bg: 'bg-pink-100',   text: 'text-pink-600',   icon: Heart },
     groom:  { label: 'חתן',    bg: 'bg-blue-100',   text: 'text-blue-600',   icon: User  },
-    both:   { label: 'שניהם', bg: 'bg-purple-100', text: 'text-purple-600', icon: Users },
+    both:   { label: 'שניהם', bg: 'bg-violet-100', text: 'text-violet-700', icon: Users },
   }[role];
   if (!cfg) return null;
   const Icon = cfg.icon;
@@ -44,7 +46,7 @@ function TaskScoreboard({ tasks }) {
     : 'tie';
 
   return (
-    <div className="bg-white rounded-xl border border-purple-100 shadow-sm px-4 py-3">
+    <div className="bg-white rounded-xl border border-rose-100 shadow-sm px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 text-xs text-gray-400 flex-shrink-0">
           <span className="w-4 h-4 bg-yellow-400 rounded-full flex items-center justify-center">
@@ -131,72 +133,91 @@ export default function Tasks() {
   const isOverdue = (task) =>
     task.status !== 'completed' && task.due_date && new Date(task.due_date) < new Date();
 
+  const doneCount = tasks.filter(t => t.status === 'completed').length;
+  const openCount = tasks.length - doneCount;
+  const overdueCount = tasks.filter(isOverdue).length;
   const filterBtns = [
-    { key: 'all', label: 'הכל' },
-    { key: 'todo', label: 'לביצוע' },
-    { key: 'in_progress', label: 'בתהליך' },
-    { key: 'completed', label: 'הושלמו' },
+    { key: 'all', label: 'הכל', count: tasks.length },
+    { key: 'todo', label: 'לביצוע', count: tasks.filter(t => t.status === 'todo' || !t.status).length },
+    { key: 'in_progress', label: 'בתהליך', count: tasks.filter(t => t.status === 'in_progress').length },
+    { key: 'completed', label: 'הושלמו', count: doneCount },
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-violet-50">
-      <header className="bg-white/80 backdrop-blur border-b border-purple-100 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-lg font-semibold text-gray-800">משימות</h1>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={refresh} className="border-purple-200 text-purple-600 hover:bg-purple-50">
-              <RefreshCw className="w-4 h-4 ml-1" /> רענון
-            </Button>
-            <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}
-              className="bg-purple-500 hover:bg-purple-600 text-white">
-              <Plus className="w-4 h-4 ml-1" /> משימה חדשה
-            </Button>
-          </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">משימות</h1>
+          <p className="text-gray-500 mt-1 text-sm">
+            {tasks.length === 0 ? 'כל מה שצריך לעשות עד החתונה, במקום אחד.' : <>
+              {openCount} פתוחות · <span className="text-emerald-600 font-medium">{doneCount} הושלמו</span>
+              {overdueCount > 0 && <> · <span className="text-rose-600 font-medium">{overdueCount} באיחור</span></>}
+            </>}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => openAssistant('תבנה לי רשימת משימות לחתונה לפי התאריך שלנו')}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 text-sm font-medium hover:bg-violet-100">
+            <Sparkles className="w-4 h-4" /> רשימה מהעוזר
+          </button>
+          <button onClick={() => { setEditing(null); setDialogOpen(true); }}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium shadow-sm">
+            <Plus className="w-4 h-4" /> משימה חדשה
+          </button>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <TaskScoreboard tasks={tasks} />
-
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: 'לביצוע', value: tasks.filter(t => t.status === 'todo').length, color: 'text-gray-700' },
-            { label: 'בתהליך', value: tasks.filter(t => t.status === 'in_progress').length, color: 'text-amber-600' },
-            { label: 'הושלמו', value: tasks.filter(t => t.status === 'completed').length, color: 'text-emerald-600' },
-          ].map(({ label, value, color }) => (
-            <div key={label} className="bg-white rounded-xl p-4 border border-purple-100 shadow-sm text-center">
-              <div className={`text-2xl font-bold ${color}`}>{value}</div>
-              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
-            </div>
-          ))}
+      {tasks.length > 0 && (
+        <div className="bg-white rounded-2xl border border-rose-100 shadow-sm p-4">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-gray-700 font-medium">התקדמות</span>
+            <span className="text-gray-500">{doneCount} מתוך {tasks.length}</span>
+          </div>
+          <div className="h-2.5 rounded-full bg-rose-100 overflow-hidden">
+            <div className="h-full rounded-full bg-gradient-to-l from-rose-500 to-pink-400 transition-all" style={{ width: `${tasks.length ? (doneCount / tasks.length) * 100 : 0}%` }} />
+          </div>
         </div>
+      )}
 
-        {/* Filter Buttons */}
+      <TaskScoreboard tasks={tasks} />
+
+      {/* Filter chips */}
+      {tasks.length > 0 && (
         <div className="flex gap-2 flex-wrap">
-          {filterBtns.map(({ key, label }) => (
-            <Button key={key} size="sm"
-              variant={statusFilter === key ? 'default' : 'outline'}
-              onClick={() => setStatusFilter(key)}
-              className={statusFilter === key
-                ? 'bg-purple-500 hover:bg-purple-600 text-white'
-                : 'border-purple-200 text-purple-600 hover:bg-purple-50'}>
-              {label}
-            </Button>
-          ))}
+          {filterBtns.map(({ key, label, count }) => {
+            const on = statusFilter === key;
+            return (
+              <button key={key} onClick={() => setStatusFilter(key)} aria-pressed={on}
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm border transition-colors ${
+                  on ? 'bg-rose-600 border-rose-600 text-white font-medium' : 'bg-white border-rose-200 text-gray-700 hover:bg-rose-50'}`}>
+                {label} · {count}
+              </button>
+            );
+          })}
         </div>
+      )}
 
+      <main className="space-y-5">
         {/* Task List */}
         {isLoading ? (
           <div className="flex justify-center py-10">
-            <div className="w-7 h-7 border-4 border-purple-200 border-t-purple-500 rounded-full animate-spin" />
+            <div className="w-7 h-7 border-4 border-rose-200 border-t-rose-500 rounded-full animate-spin" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-14">
-            <div className="w-14 h-14 bg-purple-50 rounded-full flex items-center justify-center mx-auto mb-3">
-              <CheckCircle2 className="w-6 h-6 text-purple-300" />
+          <div className="text-center py-14 bg-white rounded-2xl border border-rose-100">
+            <div className="w-14 h-14 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-3">
+              <CheckCircle2 className="w-6 h-6 text-rose-400" />
             </div>
-            <p className="text-gray-400 text-sm">אין משימות להצגה</p>
+            {tasks.length === 0 ? (
+              <>
+                <p className="text-gray-800 font-medium">עוד אין משימות</p>
+                <p className="text-gray-500 text-sm mt-1">הוסיפו משימה ראשונה, או בקשו מהעוזר החכם לבנות לכם רשימה מלאה.</p>
+                <div className="flex justify-center gap-2 mt-4">
+                  <button onClick={() => { setEditing(null); setDialogOpen(true); }} className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-rose-600 text-white text-sm"><Plus className="w-4 h-4" /> משימה חדשה</button>
+                  <button onClick={() => openAssistant('תבנה לי רשימת משימות לחתונה לפי התאריך שלנו')} className="inline-flex items-center gap-2 h-9 px-4 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 text-sm"><Sparkles className="w-4 h-4" /> רשימה מהעוזר</button>
+                </div>
+              </>
+            ) : <p className="text-gray-500 text-sm">אין משימות בסינון הזה</p>}
           </div>
         ) : (
           <div className="space-y-2">
@@ -209,7 +230,7 @@ export default function Tasks() {
               const hasSubtasks = task.subtasks?.length > 0;
               return (
                 <div key={task.id} className={`rounded-xl border shadow-sm transition-all ${
-                  isCompleted ? 'bg-emerald-50 border-emerald-200' : overdue ? 'bg-white border-red-200' : 'bg-white border-purple-100'
+                  isCompleted ? 'bg-emerald-50 border-emerald-200' : overdue ? 'bg-white border-rose-300' : 'bg-white border-rose-100'
                 }`}>
                   <div className={`p-4 flex items-start gap-3 ${ hasSubtasks ? 'cursor-pointer hover:bg-opacity-80' : '' }`}
                     onClick={hasSubtasks ? () => toggleExpand(task.id) : undefined}>
@@ -236,8 +257,8 @@ export default function Tasks() {
                         const pct = Math.round((done / total) * 100);
                         return (
                           <div className="mt-2 space-y-1">
-                            <div className="h-1.5 bg-purple-100 rounded-full overflow-hidden">
-                              <div className="h-full bg-purple-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                            <div className="h-1.5 bg-rose-100 rounded-full overflow-hidden">
+                              <div className="h-full bg-rose-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
                             </div>
                           </div>
                         );
@@ -265,12 +286,12 @@ export default function Tasks() {
                   </div>
                   {/* Expanded subtasks */}
                   {hasSubtasks && isExpanded && (
-                    <div className="border-t border-purple-100 px-4 pb-3 pt-2 space-y-1.5">
+                    <div className="border-t border-rose-100 px-4 pb-3 pt-2 space-y-1.5">
                       {task.subtasks.map(sub => {
                         const subDone = sub.status === 'completed';
                         return (
                           <div key={sub.id} className={`flex items-center gap-2 p-2 rounded-lg text-sm ${
-                            subDone ? 'bg-emerald-100 text-emerald-700' : 'bg-white border border-purple-100 text-gray-700'
+                            subDone ? 'bg-emerald-100 text-emerald-700' : 'bg-white border border-rose-100 text-gray-700'
                           }`}>
                             <button onClick={() => handleToggleSubtask(task, sub.id)} className="flex-shrink-0">
                               {subDone
