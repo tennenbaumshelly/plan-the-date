@@ -39,6 +39,13 @@ export default function AssistantChat() {
 
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 50); }, [open]);
 
+  // Other screens can open the assistant (optionally with a suggested prompt)
+  useEffect(() => {
+    const onOpen = (e) => { setOpen(true); if (e.detail?.prompt) setInput(e.detail.prompt); };
+    window.addEventListener('open-assistant', onOpen);
+    return () => window.removeEventListener('open-assistant', onOpen);
+  }, []);
+
   const send = async (text) => {
     const content = (text ?? input).trim();
     if (!content || busy) return;
