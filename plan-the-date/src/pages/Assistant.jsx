@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 // Same history as the side panel, so a conversation continues in both places.
 const STORAGE_KEY = 'assistant-chat';
-const MODEL_LABEL = 'Claude Sonnet 5.5';
+const MODEL_LABEL = 'Claude Haiku 5.5';
 
 const SUGGESTIONS = [
   'תוסיף את משפחת כהן, 4 אנשים, טלפון 050-1234567',
