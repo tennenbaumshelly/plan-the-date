@@ -347,7 +347,9 @@ async function invoke(name, body = {}) {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${session?.access_token || SUPABASE_ANON_KEY}`,
       'x-workspace-owner': (await workspaceOwner()) || '',
-      'x-action': name,
+      // Only the combined messaging function reads this header; other functions'
+      // CORS rules don't allow it, so sending it there would block the request.
+      ...(target === 'messaging' ? { 'x-action': name } : {}),
     },
     body: JSON.stringify(body || {}),
   });
