@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Heart, Menu, X, HelpCircle, LayoutDashboard, CheckSquare, CalendarDays, Users, MessageCircle, Armchair, Wallet, Store, PartyPopper, Settings } from 'lucide-react';
+import { Heart, Menu, X, HelpCircle, LayoutDashboard, CheckSquare, CalendarDays, Users, MessageCircle, Armchair, Wallet, Store, PartyPopper, Settings, Sparkles } from 'lucide-react';
 import { useWedding } from '@/lib/WeddingContext';
 import FeedbackButton from '@/components/feedback/FeedbackButton';
 import AssistantChat from '@/components/assistant/AssistantChat';
@@ -13,6 +13,7 @@ import { HelpModeProvider, useHelpMode } from '@/lib/HelpModeContext';
 const navGroups = [
   { title: 'תכנון', items: [
     { path: '/Dashboard', label: 'לוח בקרה',   icon: LayoutDashboard, tour: 'nav-dashboard' },
+    { path: '/Assistant', label: 'העוזר החכם', icon: Sparkles,        tour: 'nav-assistant' },
     { path: '/Tasks',     label: 'משימות',      icon: CheckSquare,     tour: 'nav-tasks' },
     { path: '/Calendar',  label: 'לוח שנה',     icon: CalendarDays,    tour: 'nav-calendar' },
   ]},
@@ -94,6 +95,7 @@ function Brand() {
 }
 
 function Layout() {
+  const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const { isHelpMode, setHelpMode } = useHelpMode();
@@ -188,7 +190,7 @@ function Layout() {
 
       {/* Onboarding Walkthrough */}
       {showOnboarding && <OnboardingWalkthrough onFinish={finishOnboarding} />}
-      <AssistantChat />
+      {pathname !== '/Assistant' && <AssistantChat />}
 
       {/* Help Mode (always mounted, manages its own visibility) */}
       <HelpMode />
