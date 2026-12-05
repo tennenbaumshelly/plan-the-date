@@ -13,6 +13,7 @@ import GuestManagement from './pages/GuestManagement.jsx';
 import Budget from './pages/Budget.jsx';
 import Vendors from './pages/Vendors.jsx';
 import Tasks from './pages/Tasks.jsx';
+import Assistant from './pages/Assistant.jsx';
 import Setup from './pages/Setup.jsx';
 import CalendarPage from './pages/Calendar.jsx';
 import Messaging from './pages/Messaging.jsx';
@@ -60,6 +61,7 @@ const AuthenticatedApp = () => {
         <Route path="/Budget" element={<Budget />} />
         <Route path="/Vendors" element={<Vendors />} />
         <Route path="/Tasks" element={<Tasks />} />
+        <Route path="/Assistant" element={<Assistant />} />
         <Route path="/Setup" element={<Setup />} />
         <Route path="/Calendar" element={<CalendarPage />} />
         <Route path="/Messaging" element={<Messaging />} />
